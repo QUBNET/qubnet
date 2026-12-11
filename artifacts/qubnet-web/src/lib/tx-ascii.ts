@@ -39,7 +39,7 @@ const CHARSETS: Record<AsciiCharset, string[]> = {
   minimal: [" ", ".", ":", "-", "=", "+", "*", "#", "%", "@", "W", "M", "8", "&", "$"],
 };
 
-function padCenter(text: string, width: number, fill = "─"): string {
+function padCenter(text: string, width: number, fill = "-"): string {
   const label = ` ${text} `;
   if (label.length >= width) return label.slice(0, width);
   const left = Math.floor((width - label.length) / 2);
@@ -96,7 +96,7 @@ export function renderFingerprintAscii(
 
   const palette = CHARSETS[charset];
   const innerW = W;
-  const header = `┌${padCenter(`QUBNET TX FINGERPRINT · v${tx.version}`, innerW)}┐`;
+  const header = `+${padCenter(`QUBNET TX FINGERPRINT | v${tx.version}`, innerW)}+`;
   const lines: string[] = [header];
 
   for (let row = 0; row < H; row++) {
@@ -110,7 +110,7 @@ export function renderFingerprintAscii(
         line += palette[Math.min(grid[row][col], palette.length - 1)];
       }
     }
-    lines.push(`│${line}│`);
+    lines.push(`|${line}|`);
   }
 
   const onCurve = tx.accounts.filter((a) => a.onCurve).length;
@@ -118,15 +118,15 @@ export function renderFingerprintAscii(
   const statusTag = tx.status.toUpperCase();
   const f1 = `SIG  ${short(tx.signature, 10)}   SLOT ${tx.slot.toLocaleString()}`;
   const f2 = `SIZE ${tx.pqcFit.wireBytes} B / ${tx.pqcFit.txLimitBytes} B   STATUS ${statusTag}`;
-  const f3 = `KEYS ${onCurve} ON-CURVE · ${pda} PDA · ${tx.programs.length} PROG`;
+  const f3 = `KEYS ${onCurve} ON-CURVE | ${pda} PDA | ${tx.programs.length} PROG`;
   const f4 = `PQC  FALCON:${tx.pqcFit.falcon512Fits ? "OK" : "NO"}  XMSS:${tx.pqcFit.vectorXmssFits ? "OK" : "NO"}  ML-DSA:${tx.pqcFit.mlDsa44Fits ? "OK" : "NO"}`;
 
-  lines.push(`├${"─".repeat(innerW)}┤`);
-  lines.push(`│ ${padRight(f1, innerW - 2)} │`);
-  lines.push(`│ ${padRight(f2, innerW - 2)} │`);
-  lines.push(`│ ${padRight(f3, innerW - 2)} │`);
-  lines.push(`│ ${padRight(f4, innerW - 2)} │`);
-  lines.push(`└${padCenter("READ-ONLY · LIVE SOLANA RPC", innerW)}┘`);
+  lines.push(`+${"-".repeat(innerW)}+`);
+  lines.push(`| ${padRight(f1, innerW - 2)} |`);
+  lines.push(`| ${padRight(f2, innerW - 2)} |`);
+  lines.push(`| ${padRight(f3, innerW - 2)} |`);
+  lines.push(`| ${padRight(f4, innerW - 2)} |`);
+  lines.push(`+${padCenter("READ-ONLY | LIVE SOLANA RPC", innerW)}+`);
 
   return lines.join("\n");
 }
@@ -165,13 +165,13 @@ export function renderPacketMapAscii(
       ? { sig: "█", acct: "▓", ix: "▒", free: "·" }
       : charset === "minimal"
         ? { sig: "#", acct: "=", ix: "+", free: "." }
-        : { sig: "S", acct: "A", ix: "I", free: "·" };
+        : { sig: "S", acct: "A", ix: "I", free: "." };
 
   const innerW = cols + 18;
   const lines: string[] = [
-    `┌${padCenter(`WIRE-PACKET BYTE MAP · ${tx.pqcFit.wireBytes} B / ${limit} B`, innerW)}┐`,
-    `│ ${padRight(`1 cell = ${bytesPerCell} B   [${sym.sig}] Sig (${sigBytes} B)  [${sym.acct}] Keys (${acctBytes} B)  [${sym.ix}] Payload (${ixBytes} B)`, innerW - 2)} │`,
-    `├${"─".repeat(innerW)}┤`,
+    `+${padCenter(`WIRE-PACKET BYTE MAP | ${tx.pqcFit.wireBytes} B / ${limit} B`, innerW)}+`,
+    `| ${padRight(`1 cell = ${bytesPerCell} B  [${sym.sig}] Sig (${sigBytes} B) [${sym.acct}] Keys (${acctBytes} B) [${sym.ix}] Ix (${ixBytes} B)`, innerW - 2)} |`,
+    `+${"-".repeat(innerW)}+`,
   ];
 
   let cellIdx = 0;
@@ -197,7 +197,7 @@ export function renderPacketMapAscii(
       Math.round(((r + 1) * cols * bytesPerCell * 100) / limit),
     );
     lines.push(
-      `│ 0x${offset}  ${rowStr}  ${String(pct).padStart(3, " ")}% │`,
+      `| 0x${offset}  ${rowStr}  ${String(pct).padStart(3, " ")}% |`,
     );
   }
 
@@ -212,18 +212,18 @@ export function renderPacketMapAscii(
     { name: "SLH-DSA128s", total: baseNoSigs + tx.signaturesCount * 7856, fits: tx.pqcFit.slhDsaFits },
   ];
 
-  lines.push(`├${padCenter("PQC SIGNATURE FIT vs 4,096 B v1 CAP", innerW)}┤`);
-  const barW = 20;
+  lines.push(`+${padCenter("PQC SIGNATURE FIT vs 4,096 B v1 CAP", innerW)}+`);
+  const barW = 18;
   for (const s of schemes) {
     const filled = Math.min(barW, Math.max(1, Math.round((s.total / 4096) * barW)));
     const bar =
-      (s.fits ? "█" : "▓").repeat(filled) + "░".repeat(barW - filled);
+      (s.fits ? "#" : "!").repeat(filled) + "-".repeat(barW - filled);
     const badge = s.fits ? "FITS" : "OVER";
     const row = `${s.name} [${bar}] ${String(s.total).padStart(5, " ")} B ${badge}`;
-    lines.push(`│ ${padRight(row, innerW - 2)} │`);
+    lines.push(`| ${padRight(row, innerW - 2)} |`);
   }
   lines.push(
-    `└${padCenter(tx.pqcFit.supportsAlt ? "v0 · ALTs SUPPORTED" : "v1 / LEGACY · NO ALTs", innerW)}┘`,
+    `+${padCenter(tx.pqcFit.supportsAlt ? "v0 | ALTs SUPPORTED" : "v1 / LEGACY | NO ALTs", innerW)}+`,
   );
 
   return lines.join("\n");
@@ -235,66 +235,66 @@ export function renderPacketMapAscii(
 export function renderFlowTreeAscii(tx: TransactionAnalyzeResponse): string {
   const innerW = 64;
   const lines: string[] = [
-    `┌${padCenter(`TX FLOW & CPI TREE · SLOT ${tx.slot.toLocaleString()}`, innerW)}┐`,
-    `│ ${padRight(`SIG: ${tx.signature.slice(0, 44)}...`, innerW - 2)} │`,
-    `│ ${padRight(`VER: v${tx.version}   STATUS: ${tx.status.toUpperCase()}   FEE: ${tx.feeLamports.toLocaleString()} lamports   CU: ${tx.computeUnitsConsumed?.toLocaleString() ?? "n/a"}`, innerW - 2)} │`,
-    `├${padCenter("SOL & TOKEN BALANCE FLOW", innerW)}┤`,
+    `+${padCenter(`TX FLOW & CPI TREE | SLOT ${tx.slot.toLocaleString()}`, innerW)}+`,
+    `| ${padRight(`SIG: ${tx.signature.slice(0, 44)}...`, innerW - 2)} |`,
+    `| ${padRight(`VER: v${tx.version}   STATUS: ${tx.status.toUpperCase()}   FEE: ${tx.feeLamports.toLocaleString()} lamports   CU: ${tx.computeUnitsConsumed?.toLocaleString() ?? "n/a"}`, innerW - 2)} |`,
+    `+${padCenter("SOL & TOKEN BALANCE FLOW", innerW)}+`,
   ];
 
   const outflows = tx.accounts.filter((a) => (a.lamportDelta ?? 0) < 0).slice(0, 6);
   const inflows = tx.accounts.filter((a) => (a.lamportDelta ?? 0) > 0).slice(0, 6);
 
   if (outflows.length === 0 && inflows.length === 0) {
-    lines.push(`│ ${padRight("No net SOL lamport deltas recorded.", innerW - 2)} │`);
+    lines.push(`| ${padRight("No net SOL lamport deltas recorded.", innerW - 2)} |`);
   } else {
     for (const o of outflows) {
       const tag = o.isFeePayer ? "[FEE PAYER]" : o.signer ? "[SIGNER]   " : "[ACCT]     ";
       const sol = fmtNum((o.lamportDelta ?? 0) / 1e9, 6);
       lines.push(
-        `│ ${padRight(`(-) ${tag} ${short(o.address, 6)}  ──▶  ${sol} SOL`, innerW - 2)} │`,
+        `| ${padRight(`(-) ${tag} ${short(o.address, 6)}  -->  ${sol} SOL`, innerW - 2)} |`,
       );
     }
     lines.push(
-      `│ ${padRight(`    [NETWORK]   Fee Burn/Validator  ──▶  +${fmtNum(tx.feeLamports / 1e9, 6)} SOL`, innerW - 2)} │`,
+      `| ${padRight(`    [NETWORK]   Fee Burn/Validator  -->  +${fmtNum(tx.feeLamports / 1e9, 6)} SOL`, innerW - 2)} |`,
     );
     for (const inf of inflows) {
       const curve = inf.onCurve ? "on-curve" : "PDA";
       const sol = fmtNum((inf.lamportDelta ?? 0) / 1e9, 6);
       lines.push(
-        `│ ${padRight(`(+) [RECV]      ${short(inf.address, 6)} (${curve})  ◀──  +${sol} SOL`, innerW - 2)} │`,
+        `| ${padRight(`(+) [RECV]      ${short(inf.address, 6)} (${curve})  <--  +${sol} SOL`, innerW - 2)} |`,
       );
     }
   }
 
   if (tx.tokenDeltas.length > 0) {
-    lines.push(`├${padCenter(`TOKEN DELTAS (${tx.tokenDeltas.length})`, innerW)}┤`);
+    lines.push(`+${padCenter(`TOKEN DELTAS (${tx.tokenDeltas.length})`, innerW)}+`);
     for (const td of tx.tokenDeltas.slice(0, 6)) {
       const sign = td.deltaUiAmount > 0 ? "+" : "";
       const row = `MINT ${short(td.mint, 5)}  OWNER ${short(td.owner ?? "unknown", 5)}  ${sign}${fmtNum(td.deltaUiAmount, td.decimals)}`;
-      lines.push(`│ ${padRight(row, innerW - 2)} │`);
+      lines.push(`| ${padRight(row, innerW - 2)} |`);
     }
   }
 
-  lines.push(`├${padCenter(`INSTRUCTION & CPI CALL TREE (${tx.instructions.length})`, innerW)}┤`);
+  lines.push(`+${padCenter(`INSTRUCTION & CPI CALL TREE (${tx.instructions.length})`, innerW)}+`);
   const progRisk = new Map(tx.programs.map((p) => [p.programId, p]));
   const shown = tx.instructions.slice(0, 18);
   for (let i = 0; i < shown.length; i++) {
     const ix = shown[i];
     const isLast = i === shown.length - 1;
-    const indent = ix.depth > 0 ? "│  ".repeat(Math.min(ix.depth - 1, 4)) + (isLast ? "└──▶ " : "├──▶ ") : `[${ix.index}] `;
+    const indent = ix.depth > 0 ? "|  ".repeat(Math.min(ix.depth - 1, 4)) + (isLast ? "`--> " : "|--> ") : `[${ix.index}] `;
     const p = progRisk.get(ix.programId);
     const mut = p?.isImmutable ? "IMMUT" : p?.isUpgradeable ? (p.upgradeAuthorityOnCurve ? "UPG-EOA!" : "UPG-PDA") : "";
     const flag = ix.isHighRisk ? " [SENSITIVE]" : "";
     const row = `${indent}${ix.programLabel} :: ${ix.instructionType}${mut ? ` (${mut})` : ""}${flag}`;
-    lines.push(`│ ${padRight(row, innerW - 2)} │`);
+    lines.push(`| ${padRight(row, innerW - 2)} |`);
   }
   if (tx.instructions.length > shown.length) {
     lines.push(
-      `│ ${padRight(`... +${tx.instructions.length - shown.length} more instruction(s)`, innerW - 2)} │`,
+      `| ${padRight(`... +${tx.instructions.length - shown.length} more instruction(s)`, innerW - 2)} |`,
     );
   }
 
-  lines.push(`└${padCenter("QUBNET · STRICTLY READ-ONLY", innerW)}┘`);
+  lines.push(`+${padCenter("QUBNET | STRICTLY READ-ONLY", innerW)}+`);
   return lines.join("\n");
 }
 
@@ -341,7 +341,7 @@ export function downloadAsciiPng(ascii: string, filename: string): void {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (line.startsWith("┌") || line.startsWith("├") || line.startsWith("└")) {
+    if (line.startsWith("+")) {
       ctx.fillStyle = "#ff5b2e";
     } else if (line.includes("OVER") || line.includes("UPG-EOA!") || line.includes("FAILED")) {
       ctx.fillStyle = "#ff6b6b";
