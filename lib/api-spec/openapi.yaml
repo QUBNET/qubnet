@@ -115,6 +115,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /scan/transaction:
+    post:
+      operationId: analyzeTransaction
+      tags: [scan]
+      summary: Analyze a single Solana transaction signature live on-chain
+      description: Fetches a live Solana transaction (legacy, v0, or v1), measures exact wire byte size and PQC signature fit, checks RFC 8032 curve exposure for all signers and accounts, inspects touched programs via BPF Upgradeable Loader, and computes SOL and token balance diffs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionAnalyzeRequest"
+      responses:
+        "200":
+          description: Live on-chain transaction security and PQC analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnalyzeResponse"
+        "400":
+          description: Invalid transaction signature or request parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Transaction not found on the configured RPC
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream Solana RPC error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /pqc/standards:
     get:
       operationId: getPqcStandards
@@ -318,6 +355,226 @@ components:
         - network
         - rpcEndpoint
         - programs
+
+    TransactionAnalyzeRequest:
+      type: object
+      properties:
+        signature:
+          type: string
+          minLength: 64
+          maxLength: 128
+        network:
+          $ref: "#/components/schemas/SolanaNetwork"
+        rpcUrl:
+          type: string
+      required:
+        - signature
+        - network
+
+    TxPqcFit:
+      type: object
+      properties:
+        wireBytes:
+          type: integer
+        txLimitBytes:
+          type: integer
+        remainingBytes:
+          type: integer
+        mlDsa44Fits:
+          type: boolean
+        xmssFits:
+          type: boolean
+        slhDsaFits:
+          type: boolean
+        note:
+          type: string
+      required:
+        - wireBytes
+        - txLimitBytes
+        - remainingBytes
+        - mlDsa44Fits
+        - xmssFits
+        - slhDsaFits
+        - note
+
+    TxAccountEntry:
+      type: object
+      properties:
+        address:
+          type: string
+        signer:
+          type: boolean
+        writable:
+          type: boolean
+        source:
+          type: string
+          enum:
+            - static
+            - loaded_writable
+            - loaded_readonly
+        onCurve:
+          type: boolean
+        exposure:
+          $ref: "#/components/schemas/ExposureClass"
+        preLamports:
+          type: [number, "null"]
+        postLamports:
+          type: [number, "null"]
+        lamportDelta:
+          type: [number, "null"]
+        note:
+          type: string
+      required:
+        - address
+        - signer
+        - writable
+        - source
+        - onCurve
+        - exposure
+        - preLamports
+        - postLamports
+        - lamportDelta
+        - note
+
+    TxTokenDelta:
+      type: object
+      properties:
+        accountIndex:
+          type: integer
+        mint:
+          type: string
+        owner:
+          type: [string, "null"]
+        tokenProgram:
+          type: [string, "null"]
+        preUiAmount:
+          type: number
+        postUiAmount:
+          type: number
+        deltaUiAmount:
+          type: number
+        decimals:
+          type: integer
+      required:
+        - accountIndex
+        - mint
+        - owner
+        - tokenProgram
+        - preUiAmount
+        - postUiAmount
+        - deltaUiAmount
+        - decimals
+
+    TxInstructionEntry:
+      type: object
+      properties:
+        index:
+          type: integer
+        depth:
+          type: integer
+        programId:
+          type: string
+        programLabel:
+          type: string
+        instructionType:
+          type: string
+        isCpi:
+          type: boolean
+        isHighRisk:
+          type: boolean
+        riskNote:
+          type: [string, "null"]
+      required:
+        - index
+        - depth
+        - programId
+        - programLabel
+        - instructionType
+        - isCpi
+        - isHighRisk
+        - riskNote
+
+    TransactionAnalyzeResponse:
+      type: object
+      properties:
+        scannedAt:
+          type: string
+        network:
+          type: string
+        rpcEndpoint:
+          type: string
+        signature:
+          type: string
+        slot:
+          type: integer
+        blockTime:
+          type: [integer, "null"]
+        version:
+          type: string
+        status:
+          type: string
+          enum:
+            - success
+            - failed
+        errorMessage:
+          type: [string, "null"]
+        feeLamports:
+          type: integer
+        computeUnitsConsumed:
+          type: [integer, "null"]
+        signaturesCount:
+          type: integer
+        pqcFit:
+          $ref: "#/components/schemas/TxPqcFit"
+        signers:
+          type: array
+          items:
+            $ref: "#/components/schemas/WalletProfile"
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TxAccountEntry"
+        tokenDeltas:
+          type: array
+          items:
+            $ref: "#/components/schemas/TxTokenDelta"
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramSecurityProfile"
+        instructions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TxInstructionEntry"
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityFinding"
+        logs:
+          type: array
+          items:
+            type: string
+      required:
+        - scannedAt
+        - network
+        - rpcEndpoint
+        - signature
+        - slot
+        - blockTime
+        - version
+        - status
+        - errorMessage
+        - feeLamports
+        - computeUnitsConsumed
+        - signaturesCount
+        - pqcFit
+        - signers
+        - accounts
+        - tokenDeltas
+        - programs
+        - instructions
+        - findings
+        - logs
 
     WalletProfile:
       type: object

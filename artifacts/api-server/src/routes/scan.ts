@@ -1,11 +1,13 @@
 import { Router, type IRouter } from "express";
 import {
+  AnalyzeTransactionBody,
   ClassifyAddressBody,
   InspectProgramsBody,
   ScanWalletBody,
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
+  analyzeTransactionLive,
   classifyAddressWithOptionalLive,
   inspectProgramsLive,
   scanWalletLive,
@@ -84,6 +86,37 @@ router.post("/scan/programs", async (req, res) => {
       message.includes("not permitted")
         ? 400
         : 502;
+    res.status(status).json({ error: message });
+  }
+});
+
+router.post("/scan/transaction", async (req, res) => {
+  const parsed = AnalyzeTransactionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid transaction analysis request",
+      details: parsed.error.issues.map((i) => i.message).join("; "),
+    });
+    return;
+  }
+
+  try {
+    const result = await analyzeTransactionLive(parsed.data);
+    res.json(result);
+  } catch (err) {
+    const statusCode = (err as Error & { statusCode?: number }).statusCode;
+    const message =
+      err instanceof Error
+        ? err.message
+        : "Failed to analyze Solana transaction";
+    const status =
+      statusCode ??
+      (message.includes("Invalid") ||
+      message.includes("required") ||
+      message.includes("Unsupported") ||
+      message.includes("not permitted")
+        ? 400
+        : 502);
     res.status(status).json({ error: message });
   }
 });

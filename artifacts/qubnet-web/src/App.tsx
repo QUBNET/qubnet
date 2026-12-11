@@ -7,6 +7,7 @@ import NotFound from '@/pages/not-found';
 import Overview from '@/pages/overview';
 import Programs from '@/pages/programs';
 import Accounts from '@/pages/accounts';
+import Transactions from '@/pages/transactions';
 import Standards from '@/pages/standards';
 import { Shell } from '@/components/shell';
 import { ScanProvider } from '@/context/scan-context';
@@ -22,6 +23,7 @@ function Router() {
           <Route path="/" component={Overview} />
           <Route path="/programs" component={Programs} />
           <Route path="/accounts" component={Accounts} />
+          <Route path="/transactions" component={Transactions} />
           <Route path="/standards" component={Standards} />
           <Route component={NotFound} />
         </Switch>

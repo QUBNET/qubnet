@@ -31,6 +31,8 @@ import type {
   PqcAssessment,
   ProgramInspectRequest,
   ProgramInspectResponse,
+  TransactionAnalyzeRequest,
+  TransactionAnalyzeResponse,
   WalletProfile,
   WalletScanRequest,
   WalletScanResponse
@@ -423,6 +425,82 @@ export const useInspectPrograms = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getInspectProgramsMutationOptions(options), queryClient);
+    }
+
+export const getAnalyzeTransactionUrl = () => {
+
+
+
+
+  return `/api/scan/transaction`
+}
+
+/**
+ * Fetches a live Solana transaction (legacy, v0, or v1), measures exact wire byte size and PQC signature fit, checks RFC 8032 curve exposure for all signers and accounts, inspects touched programs via BPF Upgradeable Loader, and computes SOL and token balance diffs.
+ * @summary Analyze a single Solana transaction signature live on-chain
+ */
+export const analyzeTransaction = async (transactionAnalyzeRequest: TransactionAnalyzeRequest, options?: Parameters<typeof customFetch>[1]): Promise<TransactionAnalyzeResponse> => {
+
+  return customFetch<TransactionAnalyzeResponse>(getAnalyzeTransactionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(transactionAnalyzeRequest)
+  }
+);}
+
+
+
+
+
+export const getAnalyzeTransactionMutationKey = () => ['analyzeTransaction'] as const;
+
+export const getAnalyzeTransactionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeTransaction>>, TError,AnalyzeTransactionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyzeTransaction>>, TError,AnalyzeTransactionMutationVariables, TContext> => {
+
+const mutationKey = getAnalyzeTransactionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeTransaction>>, AnalyzeTransactionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  analyzeTransaction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnalyzeTransactionMutationResult = NonNullable<Awaited<ReturnType<typeof analyzeTransaction>>>
+    export type AnalyzeTransactionMutationBody = BodyType<TransactionAnalyzeRequest>
+    export type AnalyzeTransactionMutationError = ErrorType<ErrorResponse>
+    export type AnalyzeTransactionMutationVariables = {data: BodyType<TransactionAnalyzeRequest>}
+
+    /**
+ * Fetches a live Solana transaction (legacy, v0, or v1), measures exact wire byte size and PQC signature fit, checks RFC 8032 curve exposure for all signers and accounts, inspects touched programs via BPF Upgradeable Loader, and computes SOL and token balance diffs.
+ * @summary Analyze a single Solana transaction signature live on-chain
+ */
+export const useAnalyzeTransaction = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeTransaction>>, TError,AnalyzeTransactionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof analyzeTransaction>>,
+        TError,
+        AnalyzeTransactionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnalyzeTransactionMutationOptions(options), queryClient);
     }
 
 export const getGetPqcStandardsUrl = () => {

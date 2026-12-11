@@ -257,6 +257,119 @@ export const InspectProgramsResponse = zod.object({
 
 
 /**
+ * Fetches a live Solana transaction (legacy, v0, or v1), measures exact wire byte size and PQC signature fit, checks RFC 8032 curve exposure for all signers and accounts, inspects touched programs via BPF Upgradeable Loader, and computes SOL and token balance diffs.
+ * @summary Analyze a single Solana transaction signature live on-chain
+ */
+export const analyzeTransactionBodySignatureMin = 64;
+export const analyzeTransactionBodySignatureMax = 128;
+
+
+
+export const AnalyzeTransactionBody = zod.object({
+  "signature": zod.string().min(analyzeTransactionBodySignatureMin).max(analyzeTransactionBodySignatureMax),
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "rpcUrl": zod.string().optional()
+})
+
+export const AnalyzeTransactionResponse = zod.object({
+  "scannedAt": zod.string(),
+  "network": zod.string(),
+  "rpcEndpoint": zod.string(),
+  "signature": zod.string(),
+  "slot": zod.int(),
+  "blockTime": zod.int().nullable(),
+  "version": zod.string(),
+  "status": zod.enum(['success', 'failed']),
+  "errorMessage": zod.string().nullable(),
+  "feeLamports": zod.int(),
+  "computeUnitsConsumed": zod.int().nullable(),
+  "signaturesCount": zod.int(),
+  "pqcFit": zod.object({
+  "wireBytes": zod.int(),
+  "txLimitBytes": zod.int(),
+  "remainingBytes": zod.int(),
+  "mlDsa44Fits": zod.boolean(),
+  "xmssFits": zod.boolean(),
+  "slhDsaFits": zod.boolean(),
+  "note": zod.string()
+}),
+  "signers": zod.array(zod.object({
+  "address": zod.string(),
+  "onCurve": zod.boolean(),
+  "exposure": zod.enum(['ON_CURVE_FUNDED', 'ON_CURVE_EMPTY', 'OFF_CURVE_PDA', 'SYSTEM', 'INVALID']),
+  "owner": zod.string().nullable(),
+  "executable": zod.boolean(),
+  "lamports": zod.number(),
+  "solBalance": zod.number(),
+  "note": zod.string()
+})),
+  "accounts": zod.array(zod.object({
+  "address": zod.string(),
+  "signer": zod.boolean(),
+  "writable": zod.boolean(),
+  "source": zod.enum(['static', 'loaded_writable', 'loaded_readonly']),
+  "onCurve": zod.boolean(),
+  "exposure": zod.enum(['ON_CURVE_FUNDED', 'ON_CURVE_EMPTY', 'OFF_CURVE_PDA', 'SYSTEM', 'INVALID']),
+  "preLamports": zod.number().nullable(),
+  "postLamports": zod.number().nullable(),
+  "lamportDelta": zod.number().nullable(),
+  "note": zod.string()
+})),
+  "tokenDeltas": zod.array(zod.object({
+  "accountIndex": zod.int(),
+  "mint": zod.string(),
+  "owner": zod.string().nullable(),
+  "tokenProgram": zod.string().nullable(),
+  "preUiAmount": zod.number(),
+  "postUiAmount": zod.number(),
+  "deltaUiAmount": zod.number(),
+  "decimals": zod.int()
+})),
+  "programs": zod.array(zod.object({
+  "programId": zod.string(),
+  "label": zod.string(),
+  "category": zod.enum(['system', 'token', 'defi', 'governance', 'compute', 'custom', 'unknown']),
+  "exists": zod.boolean(),
+  "executable": zod.boolean(),
+  "owner": zod.string().nullable(),
+  "lamports": zod.number(),
+  "programDataAddress": zod.string().nullable(),
+  "lastDeploySlot": zod.int().nullable(),
+  "isUpgradeable": zod.boolean().nullable(),
+  "isImmutable": zod.boolean().nullable(),
+  "upgradeAuthority": zod.string().nullable(),
+  "upgradeAuthorityOnCurve": zod.boolean().nullable(),
+  "riskLevel": zod.enum(['low', 'medium', 'high', 'critical']),
+  "riskReasons": zod.array(zod.string()),
+  "pqcNote": zod.string()
+})),
+  "instructions": zod.array(zod.object({
+  "index": zod.int(),
+  "depth": zod.int(),
+  "programId": zod.string(),
+  "programLabel": zod.string(),
+  "instructionType": zod.string(),
+  "isCpi": zod.boolean(),
+  "isHighRisk": zod.boolean(),
+  "riskNote": zod.string().nullable()
+})),
+  "findings": zod.array(zod.object({
+  "id": zod.string(),
+  "scope": zod.enum(['wallet', 'program', 'token', 'account', 'pqc_standard']),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "affectedAddress": zod.string().nullable(),
+  "affectedLabel": zod.string().nullable(),
+  "evidence": zod.string(),
+  "standardRef": zod.string().nullable(),
+  "recommendation": zod.string()
+})),
+  "logs": zod.array(zod.string())
+})
+
+
+/**
  * Returns Qubnet's PQC standards conformance reference (FIPS 204, FIPS 205, NIST SP 800-208, FIPS 203), Solana transaction size constraints, and accurate curve-specific quantum estimates.
  * @summary Get NIST PQC standards matrix and arXiv:2612.13694 curve framing
  */

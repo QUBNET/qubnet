@@ -139,6 +139,84 @@ export interface ProgramInspectResponse {
   programs: ProgramSecurityProfile[];
 }
 
+export interface TransactionAnalyzeRequest {
+  /**
+     * @minLength 64
+     * @maxLength 128
+     */
+  signature: string;
+  network: SolanaNetwork;
+  rpcUrl?: string;
+}
+
+export interface TxPqcFit {
+  wireBytes: number;
+  txLimitBytes: number;
+  remainingBytes: number;
+  mlDsa44Fits: boolean;
+  xmssFits: boolean;
+  slhDsaFits: boolean;
+  note: string;
+}
+
+export type TxAccountEntrySource = typeof TxAccountEntrySource[keyof typeof TxAccountEntrySource];
+
+
+export const TxAccountEntrySource = {
+  static: 'static',
+  loaded_writable: 'loaded_writable',
+  loaded_readonly: 'loaded_readonly',
+} as const;
+
+export interface TxAccountEntry {
+  address: string;
+  signer: boolean;
+  writable: boolean;
+  source: TxAccountEntrySource;
+  onCurve: boolean;
+  exposure: ExposureClass;
+  /** @nullable */
+  preLamports: number | null;
+  /** @nullable */
+  postLamports: number | null;
+  /** @nullable */
+  lamportDelta: number | null;
+  note: string;
+}
+
+export interface TxTokenDelta {
+  accountIndex: number;
+  mint: string;
+  /** @nullable */
+  owner: string | null;
+  /** @nullable */
+  tokenProgram: string | null;
+  preUiAmount: number;
+  postUiAmount: number;
+  deltaUiAmount: number;
+  decimals: number;
+}
+
+export interface TxInstructionEntry {
+  index: number;
+  depth: number;
+  programId: string;
+  programLabel: string;
+  instructionType: string;
+  isCpi: boolean;
+  isHighRisk: boolean;
+  /** @nullable */
+  riskNote: string | null;
+}
+
+export type TransactionAnalyzeResponseStatus = typeof TransactionAnalyzeResponseStatus[keyof typeof TransactionAnalyzeResponseStatus];
+
+
+export const TransactionAnalyzeResponseStatus = {
+  success: 'success',
+  failed: 'failed',
+} as const;
+
 export interface WalletProfile {
   address: string;
   onCurve: boolean;
@@ -149,6 +227,59 @@ export interface WalletProfile {
   lamports: number;
   solBalance: number;
   note: string;
+}
+
+export type SecurityFindingScope = typeof SecurityFindingScope[keyof typeof SecurityFindingScope];
+
+
+export const SecurityFindingScope = {
+  wallet: 'wallet',
+  program: 'program',
+  token: 'token',
+  account: 'account',
+  pqc_standard: 'pqc_standard',
+} as const;
+
+export interface SecurityFinding {
+  id: string;
+  scope: SecurityFindingScope;
+  severity: SeverityLevel;
+  title: string;
+  description: string;
+  /** @nullable */
+  affectedAddress: string | null;
+  /** @nullable */
+  affectedLabel: string | null;
+  evidence: string;
+  /** @nullable */
+  standardRef: string | null;
+  recommendation: string;
+}
+
+export interface TransactionAnalyzeResponse {
+  scannedAt: string;
+  network: string;
+  rpcEndpoint: string;
+  signature: string;
+  slot: number;
+  /** @nullable */
+  blockTime: number | null;
+  version: string;
+  status: TransactionAnalyzeResponseStatus;
+  /** @nullable */
+  errorMessage: string | null;
+  feeLamports: number;
+  /** @nullable */
+  computeUnitsConsumed: number | null;
+  signaturesCount: number;
+  pqcFit: TxPqcFit;
+  signers: WalletProfile[];
+  accounts: TxAccountEntry[];
+  tokenDeltas: TxTokenDelta[];
+  programs: ProgramSecurityProfile[];
+  instructions: TxInstructionEntry[];
+  findings: SecurityFinding[];
+  logs: string[];
 }
 
 export type TokenHoldingTokenProgram = typeof TokenHoldingTokenProgram[keyof typeof TokenHoldingTokenProgram];
@@ -214,33 +345,6 @@ export interface ScanSummary {
   tokenAccountsCount: number;
   delegatedTokenAccountsCount: number;
   failedTransactionsCount: number;
-}
-
-export type SecurityFindingScope = typeof SecurityFindingScope[keyof typeof SecurityFindingScope];
-
-
-export const SecurityFindingScope = {
-  wallet: 'wallet',
-  program: 'program',
-  token: 'token',
-  account: 'account',
-  pqc_standard: 'pqc_standard',
-} as const;
-
-export interface SecurityFinding {
-  id: string;
-  scope: SecurityFindingScope;
-  severity: SeverityLevel;
-  title: string;
-  description: string;
-  /** @nullable */
-  affectedAddress: string | null;
-  /** @nullable */
-  affectedLabel: string | null;
-  evidence: string;
-  /** @nullable */
-  standardRef: string | null;
-  recommendation: string;
 }
 
 export type ProgramInteractionCategory = typeof ProgramInteractionCategory[keyof typeof ProgramInteractionCategory];

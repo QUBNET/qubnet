@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "wouter";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Plug, Search, ChevronsDown, ShieldAlert, Inbox, Info } from "lucide-react";
 import type { SecurityFindingScope, SeverityLevel, SolanaNetwork } from "@workspace/api-client-react";
@@ -282,7 +283,15 @@ export default function Overview() {
                   <tbody className="divide-y divide-border">
                     {r.transactions.map((t) => (
                       <tr key={t.signature} data-testid={`row-tx-${t.signature.slice(0, 8)}`} className="hover:bg-muted/40">
-                        <td className="px-3 py-1.5"><Addr value={t.signature} n={8} /></td>
+                        <td className="px-3 py-1.5">
+                          <Link
+                            href={`/transactions?sig=${encodeURIComponent(t.signature)}&network=${encodeURIComponent(r.network)}`}
+                            className="font-mono text-[11px] text-primary hover:underline"
+                            title="Inspect this transaction in Tx Inspector"
+                          >
+                            {short(t.signature, 8)}
+                          </Link>
+                        </td>
                         <td className="px-3 font-mono text-[11px] whitespace-nowrap">{fmtTime(t.blockTime)}</td>
                         <td className="px-3 font-mono text-[11px]">{t.slot.toLocaleString()}</td>
                         <td className="px-3">{t.status === "success" ? <Tag tone="accent">ok</Tag> : <span title={t.errorMessage ?? ""}><Tag tone="primary">failed</Tag></span>}</td>

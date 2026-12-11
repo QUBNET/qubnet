@@ -10,7 +10,12 @@ import type {
   SecurityFinding,
   TokenHolding,
   TouchedAccount,
+  TransactionAnalyzeRequest,
+  TransactionAnalyzeResponse,
   TransactionSummary,
+  TxAccountEntry,
+  TxInstructionEntry,
+  TxTokenDelta,
   WalletProfile,
   WalletScanRequest,
   WalletScanResponse,
@@ -891,7 +896,7 @@ export async function scanWalletLive(
       chunk.map((sigInfo) =>
         rpcCall<RawParsedTx | null>(rpcUrl, "getTransaction", [
           sigInfo.signature,
-          { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+          { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
         ])
           .then((tx) => ({ sigInfo, tx, err: null as string | null }))
           .catch((e) => ({
@@ -1372,5 +1377,504 @@ export async function inspectProgramsLive(
     network: req.network,
     rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
     programs,
+  };
+}
+
+interface RawParsedFullTx {
+  slot: number;
+  blockTime: number | null;
+  version?: string | number;
+  meta: {
+    err: unknown;
+    fee: number;
+    computeUnitsConsumed?: number;
+    preBalances?: number[];
+    postBalances?: number[];
+    preTokenBalances?: Array<{
+      accountIndex: number;
+      mint: string;
+      owner?: string;
+      programId?: string;
+      uiTokenAmount: {
+        decimals: number;
+        uiAmount: number | null;
+        uiAmountString?: string;
+      };
+    }>;
+    postTokenBalances?: Array<{
+      accountIndex: number;
+      mint: string;
+      owner?: string;
+      programId?: string;
+      uiTokenAmount: {
+        decimals: number;
+        uiAmount: number | null;
+        uiAmountString?: string;
+      };
+    }>;
+    innerInstructions?: Array<{
+      index: number;
+      instructions: Array<{
+        programId?: string;
+        parsed?: { type?: string } | string;
+        stackHeight?: number | null;
+      }>;
+    }>;
+    loadedAddresses?: {
+      writable?: string[];
+      readonly?: string[];
+    };
+    logMessages?: string[];
+  } | null;
+  transaction: {
+    signatures?: string[];
+    message: {
+      accountKeys: Array<
+        | string
+        | {
+            pubkey: string;
+            signer?: boolean;
+            writable?: boolean;
+          }
+      >;
+      instructions: Array<{
+        programId?: string;
+        parsed?: { type?: string } | string;
+      }>;
+    };
+  };
+}
+
+const HIGH_RISK_INSTRUCTIONS: Record<string, string> = {
+  approve: "Grants an SPL token delegate permission to transfer tokens",
+  approveChecked: "Grants an SPL token delegate permission to transfer tokens",
+  setAuthority: "Changes account, mint, or freeze authority",
+  setAuthorityChecked: "Changes account, mint, or freeze authority",
+  closeAccount: "Closes account and drains remaining rent lamports",
+  assign: "Reassigns account ownership to another program",
+  assignWithSeed: "Reassigns account ownership to another program",
+  upgrade: "Replaces BPF Upgradeable Loader program bytecode",
+};
+
+function extractInstructionType(
+  parsed: { type?: string } | string | undefined,
+): string {
+  if (!parsed) return "raw";
+  if (typeof parsed === "string") return parsed;
+  return parsed.type ?? "parsed";
+}
+
+export async function analyzeTransactionLive(
+  req: TransactionAnalyzeRequest,
+): Promise<TransactionAnalyzeResponse> {
+  const signature = req.signature.trim();
+  let decodedSig: Uint8Array;
+  try {
+    decodedSig = decodeBase58(signature);
+  } catch {
+    throw new Error("Invalid Base58 transaction signature");
+  }
+  if (decodedSig.length !== 64) {
+    throw new Error(
+      `Invalid Solana transaction signature length (expected 64 bytes, got ${decodedSig.length})`,
+    );
+  }
+
+  const rpcUrl = resolveRpcUrl(req.network, req.rpcUrl);
+
+  const [parsedTx, rawWireTx] = await Promise.all([
+    rpcCall<RawParsedFullTx | null>(rpcUrl, "getTransaction", [
+      signature,
+      { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
+    ]),
+    rpcCall<{ transaction?: [string, string] } | null>(
+      rpcUrl,
+      "getTransaction",
+      [signature, { encoding: "base64", maxSupportedTransactionVersion: 1 }],
+    ).catch(() => null),
+  ]);
+
+  if (!parsedTx) {
+    const err = new Error(
+      "Transaction not found on the selected RPC endpoint. Older transactions may require an archival RPC such as Helius.",
+    );
+    (err as Error & { statusCode?: number }).statusCode = 404;
+    throw err;
+  }
+
+  const version =
+    parsedTx.version !== undefined ? String(parsedTx.version) : "legacy";
+  const isFailed = Boolean(parsedTx.meta?.err);
+  const signaturesCount = parsedTx.transaction.signatures?.length ?? 1;
+
+  // Exact wire byte length from base64 encoding, or conservative estimate if base64 call failed
+  let wireBytes = 0;
+  if (rawWireTx?.transaction?.[0]) {
+    wireBytes = Buffer.from(rawWireTx.transaction[0], "base64").length;
+  } else {
+    const keyCount =
+      (parsedTx.transaction.message.accountKeys?.length ?? 0) +
+      (parsedTx.meta?.loadedAddresses?.writable?.length ?? 0) +
+      (parsedTx.meta?.loadedAddresses?.readonly?.length ?? 0);
+    wireBytes = signaturesCount * 64 + keyCount * 32 + 64;
+  }
+
+  const txLimitBytes = version === "1" ? 4096 : 1232;
+  const remainingBytes = Math.max(0, txLimitBytes - wireBytes);
+  // Replacing each 64-byte Ed25519 signature with a PQC signature against the 4,096 B v1 limit
+  const basePayloadWithoutSigs = Math.max(0, wireBytes - signaturesCount * 64);
+  const mlDsa44Total = basePayloadWithoutSigs + signaturesCount * 2420;
+  const xmssTotal = basePayloadWithoutSigs + signaturesCount * 2500;
+  const slhDsaTotal = basePayloadWithoutSigs + signaturesCount * 7856;
+  const mlDsa44Fits = mlDsa44Total <= 4096;
+  const xmssFits = xmssTotal <= 4096;
+  const slhDsaFits = slhDsaTotal <= 4096;
+
+  const pqcFitNote = mlDsa44Fits
+    ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), replacing Ed25519 with FIPS 204 ML-DSA-44 (2,420 B/sig) totals ~${mlDsa44Total.toLocaleString()} B — within Solana's 4,096 B v1 limit (exceeds 1,232 B legacy). FIPS 205 SLH-DSA (~${slhDsaTotal.toLocaleString()} B) exceeds v1 limits.`
+    : `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), replacing Ed25519 with FIPS 204 ML-DSA-44 totals ~${mlDsa44Total.toLocaleString()} B, which exceeds even Solana's 4,096 B v1 limit without reducing static accounts or using lookup tables.`;
+
+  // Build accounts list with pre/post lamports and RFC 8032 curve classification
+  const preBalances = parsedTx.meta?.preBalances ?? [];
+  const postBalances = parsedTx.meta?.postBalances ?? [];
+  const accounts: TxAccountEntry[] = [];
+  const signers: WalletProfile[] = [];
+
+  const staticKeys = parsedTx.transaction.message.accountKeys ?? [];
+  for (let i = 0; i < staticKeys.length; i++) {
+    const k = staticKeys[i];
+    const addr = typeof k === "string" ? k : k.pubkey;
+    const isSigner = typeof k !== "string" && Boolean(k.signer);
+    const isWritable = typeof k !== "string" && Boolean(k.writable);
+    const pre = preBalances[i] ?? null;
+    const post = postBalances[i] ?? null;
+    const delta = pre !== null && post !== null ? post - pre : null;
+    const cls = classifyAccountLocal(addr, post ?? pre ?? 0, null, false);
+
+    accounts.push({
+      address: addr,
+      signer: isSigner,
+      writable: isWritable,
+      source: "static",
+      onCurve: cls.onCurve,
+      exposure: cls.exposure,
+      preLamports: pre,
+      postLamports: post,
+      lamportDelta: delta,
+      note: cls.note,
+    });
+    if (isSigner) {
+      signers.push(cls);
+    }
+  }
+
+  let idx = staticKeys.length;
+  for (const addr of parsedTx.meta?.loadedAddresses?.writable ?? []) {
+    const pre = preBalances[idx] ?? null;
+    const post = postBalances[idx] ?? null;
+    const delta = pre !== null && post !== null ? post - pre : null;
+    const cls = classifyAccountLocal(addr, post ?? pre ?? 0, null, false);
+    accounts.push({
+      address: addr,
+      signer: false,
+      writable: true,
+      source: "loaded_writable",
+      onCurve: cls.onCurve,
+      exposure: cls.exposure,
+      preLamports: pre,
+      postLamports: post,
+      lamportDelta: delta,
+      note: cls.note,
+    });
+    idx++;
+  }
+  for (const addr of parsedTx.meta?.loadedAddresses?.readonly ?? []) {
+    const pre = preBalances[idx] ?? null;
+    const post = postBalances[idx] ?? null;
+    const delta = pre !== null && post !== null ? post - pre : null;
+    const cls = classifyAccountLocal(addr, post ?? pre ?? 0, null, false);
+    accounts.push({
+      address: addr,
+      signer: false,
+      writable: false,
+      source: "loaded_readonly",
+      onCurve: cls.onCurve,
+      exposure: cls.exposure,
+      preLamports: pre,
+      postLamports: post,
+      lamportDelta: delta,
+      note: cls.note,
+    });
+    idx++;
+  }
+
+  // Token balance deltas
+  const tokenMap = new Map<
+    string,
+    {
+      accountIndex: number;
+      mint: string;
+      owner: string | null;
+      tokenProgram: string | null;
+      preUiAmount: number;
+      postUiAmount: number;
+      decimals: number;
+    }
+  >();
+
+  for (const tb of parsedTx.meta?.preTokenBalances ?? []) {
+    const key = `${tb.accountIndex}:${tb.mint}`;
+    tokenMap.set(key, {
+      accountIndex: tb.accountIndex,
+      mint: tb.mint,
+      owner: tb.owner ?? null,
+      tokenProgram: tb.programId ?? null,
+      preUiAmount: tb.uiTokenAmount?.uiAmount ?? 0,
+      postUiAmount: 0,
+      decimals: tb.uiTokenAmount?.decimals ?? 0,
+    });
+  }
+  for (const tb of parsedTx.meta?.postTokenBalances ?? []) {
+    const key = `${tb.accountIndex}:${tb.mint}`;
+    const existing = tokenMap.get(key);
+    if (existing) {
+      existing.postUiAmount = tb.uiTokenAmount?.uiAmount ?? 0;
+      if (!existing.owner && tb.owner) existing.owner = tb.owner;
+      if (!existing.tokenProgram && tb.programId)
+        existing.tokenProgram = tb.programId;
+    } else {
+      tokenMap.set(key, {
+        accountIndex: tb.accountIndex,
+        mint: tb.mint,
+        owner: tb.owner ?? null,
+        tokenProgram: tb.programId ?? null,
+        preUiAmount: 0,
+        postUiAmount: tb.uiTokenAmount?.uiAmount ?? 0,
+        decimals: tb.uiTokenAmount?.decimals ?? 0,
+      });
+    }
+  }
+
+  const tokenDeltas: TxTokenDelta[] = Array.from(tokenMap.values()).map((t) => ({
+    ...t,
+    deltaUiAmount: Number((t.postUiAmount - t.preUiAmount).toFixed(t.decimals)),
+  }));
+
+  // Instructions & CPI trace
+  const instructions: TxInstructionEntry[] = [];
+  const touchedProgramIds = new Set<string>();
+  const innerByParent = new Map<
+    number,
+    Array<{
+      programId?: string;
+      parsed?: { type?: string } | string;
+      stackHeight?: number | null;
+    }>
+  >();
+  for (const grp of parsedTx.meta?.innerInstructions ?? []) {
+    innerByParent.set(grp.index, grp.instructions ?? []);
+  }
+
+  const topIxs = parsedTx.transaction.message.instructions ?? [];
+  for (let i = 0; i < topIxs.length; i++) {
+    const ix = topIxs[i];
+    const pid = ix.programId ?? "unknown";
+    if (isValidSolanaAddress(pid)) touchedProgramIds.add(pid);
+    const ixType = extractInstructionType(ix.parsed);
+    const riskNote = HIGH_RISK_INSTRUCTIONS[ixType] ?? null;
+    instructions.push({
+      index: i + 1,
+      depth: 0,
+      programId: pid,
+      programLabel:
+        KNOWN_PROGRAMS[pid]?.label ?? `Program ${pid.slice(0, 6)}...${pid.slice(-4)}`,
+      instructionType: ixType,
+      isCpi: false,
+      isHighRisk: Boolean(riskNote),
+      riskNote,
+    });
+
+    for (const cpi of innerByParent.get(i) ?? []) {
+      const cpiPid = cpi.programId ?? "unknown";
+      if (isValidSolanaAddress(cpiPid)) touchedProgramIds.add(cpiPid);
+      const cpiType = extractInstructionType(cpi.parsed);
+      const cpiRisk = HIGH_RISK_INSTRUCTIONS[cpiType] ?? null;
+      instructions.push({
+        index: i + 1,
+        depth: Math.max(1, (cpi.stackHeight ?? 2) - 1),
+        programId: cpiPid,
+        programLabel:
+          KNOWN_PROGRAMS[cpiPid]?.label ??
+          `Program ${cpiPid.slice(0, 6)}...${cpiPid.slice(-4)}`,
+        instructionType: cpiType,
+        isCpi: true,
+        isHighRisk: Boolean(cpiRisk),
+        riskNote: cpiRisk,
+      });
+    }
+  }
+
+  // Live BPF Upgradeable Loader inspection of every touched program
+  let programs: ProgramSecurityProfile[] = [];
+  const progIdList = Array.from(touchedProgramIds).slice(0, 25);
+  if (progIdList.length > 0) {
+    try {
+      const inspected = await inspectProgramsLive({
+        programIds: progIdList,
+        network: req.network,
+        rpcUrl: req.rpcUrl,
+      });
+      programs = inspected.programs;
+    } catch {
+      programs = [];
+    }
+  }
+
+  // Build transaction-specific security & PQC findings
+  const findings: SecurityFinding[] = [];
+
+  if (isFailed) {
+    findings.push({
+      id: "tx-execution-failed",
+      scope: "wallet",
+      severity: "low",
+      title: "Transaction failed on-chain",
+      description:
+        "This transaction reverted on-chain after consuming compute units and paying the transaction fee.",
+      affectedAddress: signers[0]?.address ?? null,
+      affectedLabel: `Slot ${parsedTx.slot}`,
+      evidence: `Error: ${JSON.stringify(parsedTx.meta?.err)}; Fee: ${parsedTx.meta?.fee ?? 0} lamports; CU: ${parsedTx.meta?.computeUnitsConsumed ?? "unknown"}.`,
+      standardRef: "Solana Runtime Execution",
+      recommendation:
+        "Inspect the instruction error and program logs below before retrying.",
+    });
+  }
+
+  for (const s of signers) {
+    if (s.onCurve) {
+      findings.push({
+        id: `tx-signer-ed25519-${s.address.slice(0, 8)}`,
+        scope: "wallet",
+        severity: "high",
+        title: "Transaction authorized by an on-curve Ed25519 signer",
+        description:
+          "This transaction relied on a classical Ed25519 signature. On Solana, the signer's public key is permanently exposed on-chain at rest.",
+        affectedAddress: s.address,
+        affectedLabel: "Transaction Signer",
+        evidence: `Signer ${s.address} (on-curve Ed25519); version=${version}, wireBytes=${wireBytes}.`,
+        standardRef: "arXiv:2612.13694 / NIST FIPS 204",
+        recommendation:
+          "Plan migration to off-curve PDA governance and audited NIST FIPS 204 (ML-DSA) authorization once supported by Solana v1 transactions.",
+      });
+    }
+  }
+
+  for (const ix of instructions) {
+    if (ix.isHighRisk && ix.riskNote) {
+      findings.push({
+        id: `tx-high-risk-ix-${ix.index}-${ix.instructionType}`,
+        scope: "token",
+        severity: "high",
+        title: `Sensitive instruction executed: ${ix.instructionType} (${ix.programLabel})`,
+        description: ix.riskNote,
+        affectedAddress: ix.programId,
+        affectedLabel: ix.programLabel,
+        evidence: `Instruction #${ix.index} (${ix.isCpi ? "CPI" : "top-level"}) invoked ${ix.instructionType} on ${ix.programId}.`,
+        standardRef: "Solana Account & Authority Hygiene",
+        recommendation:
+          "Verify that this authority/delegate change was intentional and revoke any unnecessary permissions.",
+      });
+    }
+  }
+
+  for (const p of programs) {
+    if (p.isUpgradeable && p.upgradeAuthorityOnCurve === true) {
+      findings.push({
+        id: `tx-prog-eoa-${p.programId.slice(0, 8)}`,
+        scope: "program",
+        severity: "critical",
+        title: `Touched program ${p.label} is upgradeable by a single on-curve Ed25519 key`,
+        description: p.pqcNote,
+        affectedAddress: p.programId,
+        affectedLabel: p.label,
+        evidence: `Upgrade authority ${p.upgradeAuthority} is on-curve Ed25519; last deploy slot ${p.lastDeploySlot ?? "unknown"}.`,
+        standardRef: "Solana BPF Upgradeable Loader / arXiv:2612.13694",
+        recommendation:
+          "Prefer immutable programs or programs controlled by an off-curve multisig/governance PDA.",
+      });
+    } else if (p.isUpgradeable) {
+      findings.push({
+        id: `tx-prog-upg-${p.programId.slice(0, 8)}`,
+        scope: "program",
+        severity: "medium",
+        title: `Touched program ${p.label} is upgradeable`,
+        description: p.pqcNote,
+        affectedAddress: p.programId,
+        affectedLabel: p.label,
+        evidence: `Upgrade authority ${p.upgradeAuthority ?? "present"} (off-curve PDA); last deploy slot ${p.lastDeploySlot ?? "unknown"}.`,
+        standardRef: "Solana BPF Upgradeable Loader",
+        recommendation:
+          "Verify the governing multisig threshold and timelock for this program.",
+      });
+    }
+  }
+
+  findings.push({
+    id: "tx-pqc-sizing",
+    scope: "pqc_standard",
+    severity: mlDsa44Fits ? "info" : "medium",
+    title: mlDsa44Fits
+      ? "Transaction payload fits NIST FIPS 204 (ML-DSA-44) under Solana v1 limits"
+      : "Transaction payload exceeds 4,096 B v1 budget if migrated to ML-DSA-44",
+    description: pqcFitNote,
+    affectedAddress: null,
+    affectedLabel: `v${version} · ${wireBytes} B wire size`,
+    evidence: `wireBytes=${wireBytes}, signatures=${signaturesCount}, estimated ML-DSA-44 total=${mlDsa44Total} B, SLH-DSA total=${slhDsaTotal} B.`,
+    standardRef: "NIST FIPS 204 / FIPS 205 / Solana v1 (4,096 B)",
+    recommendation: mlDsa44Fits
+      ? "Monitor Solana v1 transaction and audited FIPS 204 verifier readiness."
+      : "Use Address Lookup Tables (ALTs) or split account-heavy instructions so future PQC signatures fit within the 4,096 B v1 packet budget.",
+  });
+
+  const severityOrder: Record<string, number> = {
+    critical: 0,
+    high: 1,
+    medium: 2,
+    low: 3,
+    info: 4,
+  };
+  findings.sort(
+    (a, b) => severityOrder[a.severity] - severityOrder[b.severity],
+  );
+
+  return {
+    scannedAt: new Date().toISOString(),
+    network: req.network,
+    rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
+    signature,
+    slot: parsedTx.slot,
+    blockTime: parsedTx.blockTime ?? null,
+    version,
+    status: isFailed ? "failed" : "success",
+    errorMessage: isFailed ? JSON.stringify(parsedTx.meta?.err) : null,
+    feeLamports: parsedTx.meta?.fee ?? 0,
+    computeUnitsConsumed: parsedTx.meta?.computeUnitsConsumed ?? null,
+    signaturesCount,
+    pqcFit: {
+      wireBytes,
+      txLimitBytes,
+      remainingBytes,
+      mlDsa44Fits,
+      xmssFits,
+      slhDsaFits,
+      note: pqcFitNote,
+    },
+    signers,
+    accounts,
+    tokenDeltas,
+    programs,
+    instructions,
+    findings,
+    logs: parsedTx.meta?.logMessages ?? [],
   };
 }
