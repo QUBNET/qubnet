@@ -23,16 +23,89 @@ import type {
 import {
   BPF_UPGRADEABLE_LOADER_ID,
   decodeBase58,
+  ED25519_PRECOMPILE_ID,
   encodeBase58,
+  inspectEd25519Point,
   isOnEd25519Curve,
   isValidSolanaAddress,
   KNOWN_PROGRAMS,
+  SECP256K1_PRECOMPILE_ID,
   SENTINEL_ADDRESSES,
   SPL_TOKEN_PROGRAM_ID,
+  STAKE_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
   TOKEN_2022_PROGRAM_ID,
+  VECTOR_PROGRAM_ID,
+  VOTE_PROGRAM_ID,
 } from "./ed25519";
 import { buildPqcAssessment } from "./pqc";
+
+interface VectorAccountHeader {
+  schemeByte: number;
+  schemeName: string;
+  isPostQuantum: boolean;
+  isStateful: boolean;
+  bump: number;
+  nextLeaf: number | null;
+}
+
+const VECTOR_SCHEMES: Record<
+  number,
+  { name: string; isPostQuantum: boolean; isStateful: boolean }
+> = {
+  1: { name: "Ed25519", isPostQuantum: false, isStateful: false },
+  2: { name: "EIP-191 (Ethereum secp256k1)", isPostQuantum: false, isStateful: false },
+  3: { name: "Secp256k1 (ECDSA)", isPostQuantum: false, isStateful: false },
+  4: { name: "Falcon-512 (FN-DSA)", isPostQuantum: true, isStateful: false },
+  5: { name: "ML-DSA-44 (FIPS 204)", isPostQuantum: true, isStateful: false },
+  6: { name: "Winternitz (DKKW25 Keccak-256)", isPostQuantum: true, isStateful: true },
+  7: { name: "XMSS (DKKW25 Height-8)", isPostQuantum: true, isStateful: true },
+};
+
+/**
+ * Decodes Blueshift Vector's on-chain account header:
+ *   nonce[32] || seed[32] || scheme[1] || bump[1] ...
+ * For XMSS (scheme=7), reads next_leaf u32 LE if present (at offset 107).
+ */
+function decodeVectorAccountHeader(
+  base64Data: string | undefined,
+): VectorAccountHeader | null {
+  if (!base64Data) return null;
+  try {
+    const buf = Buffer.from(base64Data, "base64");
+    if (buf.length < 66) return null;
+    const schemeByte = buf[64];
+    const bump = buf[65];
+    const meta = VECTOR_SCHEMES[schemeByte];
+    if (!meta) return null;
+    let nextLeaf: number | null = null;
+    if (schemeByte === 7 && buf.length >= 111) {
+      nextLeaf = buf.readUInt32LE(107);
+    }
+    return {
+      schemeByte,
+      schemeName: meta.name,
+      isPostQuantum: meta.isPostQuantum,
+      isStateful: meta.isStateful,
+      bump,
+      nextLeaf,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function inspectAddressCurveStatus(
+  address: string,
+): TxAccountEntry["curveStatus"] {
+  try {
+    const raw = decodeBase58(address);
+    if (raw.length !== 32) return "invalid";
+    return inspectEd25519Point(raw).status;
+  } catch {
+    return "invalid";
+  }
+}
 
 const NETWORK_RPC_URLS: Record<string, string> = {
   "mainnet-beta": "https://api.mainnet-beta.solana.com",
@@ -691,6 +764,91 @@ function buildSecurityAnalysis(
           "Ensure your wallet simulates transactions before signing and verify program account state prior to execution.",
       });
     }
+
+    if (
+      prog.programId === ED25519_PRECOMPILE_ID ||
+      prog.programId === SECP256K1_PRECOMPILE_ID
+    ) {
+      penalty += 6;
+      findings.push({
+        id: `prog-ecc-precompile-${prog.programId.slice(0, 8)}`,
+        scope: "program",
+        severity: "medium",
+        title: `Custom on-chain elliptic-curve verification (${prog.label})`,
+        description:
+          "Scanned transactions invoked a native elliptic-curve signature verification precompile. Per Anza's PQ guidance, programs that verify signatures themselves (such as bridges, custom auth, or off-chain relayers) are NOT automatically protected by Solana's base-layer PQ switch and require their own migration path.",
+        affectedAddress: prog.programId,
+        affectedLabel: prog.label,
+        evidence: `Invoked ${prog.invocationCount}x (${prog.directCount} direct, ${prog.cpiCount} CPI).`,
+        standardRef: "Anza PQ Guidance / SIMD-0376",
+        recommendation:
+          "Audit the dApp or bridge using this precompile for post-quantum verifier support (e.g., Falcon-512 / ML-DSA or SIMD-0579 Keccak-p1600).",
+      });
+    }
+
+    if (
+      prog.programId === VOTE_PROGRAM_ID ||
+      prog.programId === STAKE_PROGRAM_ID
+    ) {
+      findings.push({
+        id: `prog-consensus-${prog.programId.slice(0, 8)}`,
+        scope: "pqc_standard",
+        severity: "info",
+        title: `Consensus-layer ${prog.label} interaction detected`,
+        description:
+          "Stake and Vote accounts carry consensus-relevant validator identity and delegation state. Under Solana's Phase 2 Quantumglow roadmap (target: end of 2027), consensus migrates from BLS12-381 to the hash-based Ax scheme alongside PQ identity migration.",
+        affectedAddress: prog.programId,
+        affectedLabel: prog.label,
+        evidence: `${prog.label} invoked ${prog.invocationCount}x in scanned history.`,
+        standardRef: "Solana Phase 2 — Quantumglow (End of 2027)",
+        recommendation:
+          "Track Anza's Quantumglow validator/staking migration instructions and prepare PQ Key Registry backup commitments for stake authorities.",
+      });
+    }
+  }
+
+  // 3b. Check if inspected address itself is a Stake/Vote account or has a SIMD-0376 curve anomaly
+  if (wallet.owner === VOTE_PROGRAM_ID || wallet.owner === STAKE_PROGRAM_ID) {
+    findings.push({
+      id: "wallet-consensus-account",
+      scope: "pqc_standard",
+      severity: "info",
+      title: `Inspected address is a ${wallet.owner === VOTE_PROGRAM_ID ? "Vote" : "Stake"} account (Quantumglow scope)`,
+      description:
+        "This account is owned by Solana's native consensus/staking layer. Its authority keys and validator vote path fall under Solana's Phase 2 Quantumglow migration (BLS12-381 to hash-based Ax, targeted end of 2027).",
+      affectedAddress: wallet.address,
+      affectedLabel: wallet.owner === VOTE_PROGRAM_ID ? "Vote Account" : "Stake Account",
+      evidence: `Account owner is ${wallet.owner}.`,
+      standardRef: "Solana Quantumglow Roadmap",
+      recommendation:
+        "Register multi-scheme PQ backup keys for the stake/withdraw/authorized-voter keys once the Q1 2027 PQ Key Registry launches.",
+    });
+  }
+
+  const walletCurveStatus = inspectAddressCurveStatus(wallet.address);
+  if (
+    !SENTINEL_ADDRESSES[wallet.address] &&
+    (walletCurveStatus === "small_order_torsion" ||
+      walletCurveStatus === "non_canonical_encoding")
+  ) {
+    penalty += 15;
+    findings.push({
+      id: "wallet-simd0376-anomaly",
+      scope: "wallet",
+      severity: "high",
+      title:
+        walletCurveStatus === "small_order_torsion"
+          ? "Address is an Ed25519 small-order torsion point (SIMD-0376 rejected)"
+          : "Address uses a non-canonical Ed25519 y-encoding (SIMD-0376 rejected)",
+      description:
+        "SIMD-0376 (agave#10289) and Blueshift Vector explicitly reject small-order torsion points and non-canonical y >= P encodings across TPU, replay, and precompile signature verification.",
+      affectedAddress: wallet.address,
+      affectedLabel: walletCurveStatus,
+      evidence: `inspectEd25519Point(${wallet.address}) => ${walletCurveStatus}.`,
+      standardRef: "SIMD-0376 / RFC 8032",
+      recommendation:
+        "Do not fund or rely on addresses with small-order or non-canonical Ed25519 encodings.",
+    });
   }
 
   // 4. PQC standards & Solana transaction-size conformance advisory
@@ -699,16 +857,16 @@ function buildSecurityAnalysis(
     id: "pqc-standards-conformance-note",
     scope: "pqc_standard",
     severity: "info",
-    title: "Post-quantum standards conformance and Solana transaction limits",
+    title: "Post-quantum standards conformance and Solana 2027 PQ roadmap",
     description:
-      "Solana native transactions currently rely on Ed25519. Under NIST PQC standards, FIPS 204 (ML-DSA-44, 2,420 B signature) fits Solana's 4,096 B v1 transaction format (not the 1,232 B legacy limit), whereas FIPS 205 (SLH-DSA, 7.8–50 KB) exceeds v1 limits and FIPS 203 (ML-KEM) is key establishment rather than signing. NIST SP 800-208 (XMSS/LMS) requires strict anti-reuse state management.",
+      "Solana native transactions currently rely on Ed25519, with Phase 1 asset protection (PQ Key Registry + SIMD-0579 Keccak-p1600 + larger tx cap) targeted for March 31, 2027 and Phase 2 consensus (Quantumglow: BLS12-381 -> Ax) targeted for end of 2027. Inside today's 4,096 B v1 format (which does not support ALTs), Falcon-512 (666 B), Vector Winternitz/XMSS (849/1,037 B), and ML-DSA-44 (2,420 B) fit, whereas FIPS 205 SLH-DSA-128s (7,856 B) exceeds 4,096 B.",
     affectedAddress: null,
     affectedLabel: `${onCurveCount} on-curve account(s) in scan`,
     evidence:
-      "arXiv:2612.13694 models ~21 s networked recovery for secp256k1 on hypothetical fast-clock hardware and expects similar performance for Curve25519/Ed25519 without giving an Ed25519-specific timing.",
-    standardRef: "NIST FIPS 204 / FIPS 205 / SP 800-208 / arXiv:2612.13694",
+      "arXiv:2612.13694 models ~21 s networked recovery for secp256k1 on hypothetical fast-clock hardware; Google/Oratomic 2026 papers shifted Anza's 5-year ECDLP-256 risk to 3-5%; Anthropic's Nov 30, 2026 lattice result motivates multi-scheme agility (lattice + hash-based).",
+    standardRef: "NIST FIPS 204 / 205 / 206 / SP 800-208 / Solana PQ Roadmap",
     recommendation:
-      "Treat unaudited PQ crates and teaching XMSS prototypes as non-production until independently audited; track Solana v1 transaction support for FIPS 204 ML-DSA.",
+      "Confirm whether this wallet is seed-derived (eligible for Ed25519-PoKoS recovery) vs. raw-imported, and plan multi-scheme PQ Key Registry registration (Falcon-512 / ML-DSA-44 + SLH-DSA-128s) in Q1 2027.",
   });
 
   const severityOrder: Record<string, number> = {
@@ -814,7 +972,12 @@ export async function scanWalletLive(
 
   const [acctInfo, splTokensRes, token2022Res, sigsRes] = await Promise.all([
     rpcCall<{
-      value: { lamports: number; owner: string; executable: boolean } | null;
+      value: {
+        lamports: number;
+        owner: string;
+        executable: boolean;
+        data?: [string, string];
+      } | null;
     }>(rpcUrl, "getAccountInfo", [address, { encoding: "base64" }]),
     rpcCall<{ value: ParsedTokenAccountEntry[] }>(
       rpcUrl,
@@ -1109,6 +1272,31 @@ export async function scanWalletLive(
 
   const { findings, overallRiskLevel, pqcReadinessScore } =
     buildSecurityAnalysis(wallet, holdings, programs, accounts, transactions);
+
+  // If the scanned address is a Blueshift Vector account, decode its active scheme header
+  if (wallet.owner === VECTOR_PROGRAM_ID && acctInfo?.value?.data?.[0]) {
+    const vec = decodeVectorAccountHeader(acctInfo.value.data[0]);
+    if (vec) {
+      findings.unshift({
+        id: `wallet-vector-scheme-${vec.schemeByte}`,
+        scope: "pqc_standard",
+        severity: vec.isPostQuantum ? "info" : "medium",
+        title: vec.isPostQuantum
+          ? `Blueshift Vector post-quantum account active (${vec.schemeName})`
+          : `Blueshift Vector account uses classical scheme (${vec.schemeName})`,
+        description: vec.isPostQuantum
+          ? `This account is owned by Blueshift Vector (${VECTOR_PROGRAM_ID}) and configured with ${vec.schemeName}${vec.nextLeaf !== null ? ` (XMSS next leaf #${vec.nextLeaf})` : ""}.${vec.isStateful ? " Stateful scheme: any broadcast signature burns its key/leaf even if the transaction fails or expires." : ""}`
+          : `This Blueshift Vector account currently uses ${vec.schemeName}, which remains vulnerable to Shor's algorithm.`,
+        affectedAddress: wallet.address,
+        affectedLabel: `Vector scheme #${vec.schemeByte}`,
+        evidence: `owner=${VECTOR_PROGRAM_ID}, scheme=${vec.schemeByte} (${vec.schemeName}), bump=${vec.bump}${vec.nextLeaf !== null ? `, nextLeaf=${vec.nextLeaf}` : ""}.`,
+        standardRef: "Blueshift Vector Multi-Scheme PQC",
+        recommendation: vec.isStateful
+          ? "Persist the next Winternitz key or XMSS leaf counter before releasing any signature, and never re-sign a different digest with the same leaf."
+          : "Remember that Solana fee payers still use Ed25519 today; keep fee-payer balances minimal until Solana's base-layer PQ migration lands.",
+      });
+    }
+  }
 
   const summary = buildSummary(
     findings,
@@ -1521,20 +1709,43 @@ export async function analyzeTransactionLive(
 
   const txLimitBytes = version === "1" ? 4096 : 1232;
   const remainingBytes = Math.max(0, txLimitBytes - wireBytes);
+  const supportsAlt = version === "0";
   // Replacing each 64-byte Ed25519 signature with a PQC signature against the 4,096 B v1 limit
   const basePayloadWithoutSigs = Math.max(0, wireBytes - signaturesCount * 64);
+  const falcon512Total = basePayloadWithoutSigs + signaturesCount * 666;
+  const vectorWinternitzTotal = basePayloadWithoutSigs + signaturesCount * 849;
+  const vectorXmssTotal = basePayloadWithoutSigs + signaturesCount * 1037;
   const mlDsa44Total = basePayloadWithoutSigs + signaturesCount * 2420;
   const xmssTotal = basePayloadWithoutSigs + signaturesCount * 2500;
   const slhDsaTotal = basePayloadWithoutSigs + signaturesCount * 7856;
+  const falcon512Fits = falcon512Total <= 4096;
+  const vectorWinternitzFits = vectorWinternitzTotal <= 4096;
+  const vectorXmssFits = vectorXmssTotal <= 4096;
   const mlDsa44Fits = mlDsa44Total <= 4096;
   const xmssFits = xmssTotal <= 4096;
   const slhDsaFits = slhDsaTotal <= 4096;
 
-  const pqcFitNote = mlDsa44Fits
-    ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), replacing Ed25519 with FIPS 204 ML-DSA-44 (2,420 B/sig) totals ~${mlDsa44Total.toLocaleString()} B — within Solana's 4,096 B v1 limit (exceeds 1,232 B legacy). FIPS 205 SLH-DSA (~${slhDsaTotal.toLocaleString()} B) exceeds v1 limits.`
-    : `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), replacing Ed25519 with FIPS 204 ML-DSA-44 totals ~${mlDsa44Total.toLocaleString()} B, which exceeds even Solana's 4,096 B v1 limit without reducing static accounts or using lookup tables.`;
+  const v1HeaderLimitsNote =
+    version === "1"
+      ? "Solana v1 (SIMD-0385) embeds compute units, loaded account data, heap, and priority fee directly in the message header (not as Compute Budget instructions) and does NOT support Address Lookup Tables (ALTs)."
+      : version === "0"
+        ? "Solana v0 supports Address Lookup Tables (ALTs) but is capped at 1,232 bytes. Migrating to v1 raises the cap to 4,096 bytes, though v1 does not support ALTs."
+        : "Legacy transactions cap at 1,232 bytes and do not support ALTs. Migrating to v1 (SIMD-0385) raises the cap to 4,096 bytes (without ALTs).";
 
-  // Build accounts list with pre/post lamports and RFC 8032 curve classification
+  const fitSummaryParts: string[] = [];
+  if (falcon512Fits) fitSummaryParts.push(`Falcon-512 (~${falcon512Total.toLocaleString()} B)`);
+  if (vectorWinternitzFits) fitSummaryParts.push(`Vector Winternitz (~${vectorWinternitzTotal.toLocaleString()} B)`);
+  if (vectorXmssFits) fitSummaryParts.push(`Vector XMSS (~${vectorXmssTotal.toLocaleString()} B)`);
+  if (mlDsa44Fits) fitSummaryParts.push(`ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B)`);
+  if (xmssFits) fitSummaryParts.push(`RFC 8391 XMSS (~${xmssTotal.toLocaleString()} B)`);
+
+  const pqcFitNote = mlDsa44Fits
+    ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), ${fitSummaryParts.join(", ")} fit within Solana's 4,096 B v1 cap. FIPS 205 SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceeds 4,096 B and awaits Anza's planned post-4,096 B increase (March 2027).`
+    : falcon512Fits
+      ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), compact PQ schemes fit inside Solana's 4,096 B v1 cap (${fitSummaryParts.join(", ")}), while FIPS 204 ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B) and SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceed 4,096 B. Note: v1 transactions do not support ALTs, so fitting ML-DSA-44 requires reducing static accounts, splitting instructions, or waiting for Anza's planned March 2027 size increase.`
+      : `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), even Falcon-512 (~${falcon512Total.toLocaleString()} B) exceeds Solana's current 4,096 B v1 limit without reducing static accounts or splitting instructions (v1 does not support ALTs).`;
+
+  // Build accounts list with pre/post lamports and RFC 8032 + SIMD-0376 curve classification
   const preBalances = parsedTx.meta?.preBalances ?? [];
   const postBalances = parsedTx.meta?.postBalances ?? [];
   const accounts: TxAccountEntry[] = [];
@@ -1550,13 +1761,16 @@ export async function analyzeTransactionLive(
     const post = postBalances[i] ?? null;
     const delta = pre !== null && post !== null ? post - pre : null;
     const cls = classifyAccountLocal(addr, post ?? pre ?? 0, null, false);
+    const curveStatus = inspectAddressCurveStatus(addr);
 
     accounts.push({
       address: addr,
       signer: isSigner,
+      isFeePayer: i === 0,
       writable: isWritable,
       source: "static",
       onCurve: cls.onCurve,
+      curveStatus,
       exposure: cls.exposure,
       preLamports: pre,
       postLamports: post,
@@ -1577,9 +1791,11 @@ export async function analyzeTransactionLive(
     accounts.push({
       address: addr,
       signer: false,
+      isFeePayer: false,
       writable: true,
       source: "loaded_writable",
       onCurve: cls.onCurve,
+      curveStatus: inspectAddressCurveStatus(addr),
       exposure: cls.exposure,
       preLamports: pre,
       postLamports: post,
@@ -1596,9 +1812,11 @@ export async function analyzeTransactionLive(
     accounts.push({
       address: addr,
       signer: false,
+      isFeePayer: false,
       writable: false,
       source: "loaded_readonly",
       onCurve: cls.onCurve,
+      curveStatus: inspectAddressCurveStatus(addr),
       exposure: cls.exposure,
       preLamports: pre,
       postLamports: post,
@@ -1819,21 +2037,144 @@ export async function analyzeTransactionLive(
     }
   }
 
+  // If Blueshift Vector is invoked, inspect touched static accounts for Vector PQ headers
+  const touchesVector = touchedProgramIds.has(VECTOR_PROGRAM_ID);
+  if (touchesVector) {
+    try {
+      const staticAddrs = accounts
+        .filter((a) => a.source === "static")
+        .map((a) => a.address)
+        .slice(0, 20);
+      if (staticAddrs.length > 0) {
+        const multi = await rpcCall<{
+          value: Array<{ owner: string; data?: [string, string] } | null>;
+        }>(rpcUrl, "getMultipleAccounts", [staticAddrs, { encoding: "base64" }]);
+        for (let i = 0; i < staticAddrs.length; i++) {
+          const acc = multi?.value?.[i];
+          if (acc && acc.owner === VECTOR_PROGRAM_ID && acc.data?.[0]) {
+            const vec = decodeVectorAccountHeader(acc.data[0]);
+            if (vec) {
+              findings.push({
+                id: `tx-vector-account-${staticAddrs[i].slice(0, 8)}`,
+                scope: "pqc_standard",
+                severity: vec.isPostQuantum ? "info" : "medium",
+                title: `Blueshift Vector account (${vec.schemeName}) detected`,
+                description: vec.isPostQuantum
+                  ? `This transaction interacts with a Blueshift Vector post-quantum account configured for ${vec.schemeName}${vec.nextLeaf !== null ? ` (next XMSS leaf #${vec.nextLeaf})` : ""}. Note: Solana's fee payer (account #0) still relies on Ed25519 until base-layer PQ migration lands.`
+                  : `This transaction interacts with a Blueshift Vector account using classical ${vec.schemeName}.`,
+                affectedAddress: staticAddrs[i],
+                affectedLabel: `Vector · ${vec.schemeName}`,
+                evidence: `scheme=${vec.schemeByte} (${vec.schemeName}), bump=${vec.bump}, feePayer=${accounts[0]?.address ?? "unknown"}.`,
+                standardRef: "Blueshift Vector / Anza Fee-Payer Exposure",
+                recommendation:
+                  "Keep the Ed25519 fee-payer balance minimal when relaying post-quantum Vector transactions.",
+              });
+
+              if (isFailed && vec.isStateful) {
+                findings.push({
+                  id: `tx-vector-leaf-burn-${staticAddrs[i].slice(0, 8)}`,
+                  scope: "pqc_standard",
+                  severity: "high",
+                  title: `Stateful ${vec.schemeName} signature burned on failed transaction`,
+                  description:
+                    "A broadcast Winternitz or XMSS signature exposes its one-time key/leaf even when the transaction fails or expires on-chain. Re-signing a different digest with the same key or leaf reduces target-sum forgery to ~2^45 Keccak-256 hashes (within GPU-farm reach).",
+                  affectedAddress: staticAddrs[i],
+                  affectedLabel: `Vector · ${vec.schemeName}`,
+                  evidence: `Transaction failed on-chain (slot ${parsedTx.slot}) while touching stateful Vector account ${staticAddrs[i]}.`,
+                  standardRef: "Blueshift Vector Stateful Hash-Based Security",
+                  recommendation:
+                    "Never sign a different digest with the same Winternitz key or XMSS leaf. Only rebroadcast the exact original bytes or advance to a fresh persisted key/leaf.",
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Best-effort live inspection; never fail transaction analysis
+    }
+  }
+
+  // Flag SIMD-0376 small-order torsion or non-canonical encoding anomalies on any non-sentinel account (or any signer)
+  for (const acc of accounts) {
+    if (
+      (!SENTINEL_ADDRESSES[acc.address] || acc.signer) &&
+      (acc.curveStatus === "small_order_torsion" ||
+        acc.curveStatus === "non_canonical_encoding")
+    ) {
+      findings.push({
+        id: `tx-simd0376-${acc.address.slice(0, 8)}`,
+        scope: "account",
+        severity: acc.signer ? "critical" : "high",
+        title:
+          acc.curveStatus === "small_order_torsion"
+            ? "Account is an Ed25519 small-order torsion point (SIMD-0376 rejected)"
+            : "Account uses a non-canonical Ed25519 encoding (SIMD-0376 rejected)",
+        description:
+          "SIMD-0376 (agave#10289) explicitly rejects small-order torsion points and non-canonical y >= P encodings in Ed25519 signature verification.",
+        affectedAddress: acc.address,
+        affectedLabel: acc.signer ? "Transaction Signer" : "Touched Account",
+        evidence: `curveStatus=${acc.curveStatus}, signer=${acc.signer}.`,
+        standardRef: "SIMD-0376 / RFC 8032",
+        recommendation:
+          "Reject non-canonical or small-order Ed25519 public keys in off-chain and on-chain verification logic.",
+      });
+    }
+  }
+
+  // Flag custom ECC precompile verification (bridges / custom auth)
+  for (const pid of touchedProgramIds) {
+    if (pid === ED25519_PRECOMPILE_ID || pid === SECP256K1_PRECOMPILE_ID) {
+      findings.push({
+        id: `tx-ecc-precompile-${pid.slice(0, 8)}`,
+        scope: "program",
+        severity: "medium",
+        title: `Custom on-chain ECC verification via ${KNOWN_PROGRAMS[pid]?.label ?? pid}`,
+        description:
+          "This transaction invokes a native elliptic-curve signature verification precompile. Per Anza's PQ guidance, programs verifying signatures directly (such as bridges or custom relayers) are NOT automatically upgraded when Solana's base account model switches to post-quantum signing.",
+        affectedAddress: pid,
+        affectedLabel: KNOWN_PROGRAMS[pid]?.label ?? pid,
+        evidence: `Precompile ${pid} invoked in transaction ${signature.slice(0, 12)}...`,
+        standardRef: "Anza PQ Guidance / SIMD-0376",
+        recommendation:
+          "Verify whether the calling protocol has a post-quantum verifier upgrade plan (Falcon-512, ML-DSA, or SIMD-0579 Keccak-p1600).",
+      });
+    }
+    if (pid === VOTE_PROGRAM_ID || pid === STAKE_PROGRAM_ID) {
+      findings.push({
+        id: `tx-consensus-prog-${pid.slice(0, 8)}`,
+        scope: "pqc_standard",
+        severity: "info",
+        title: `Consensus-layer ${KNOWN_PROGRAMS[pid]?.label ?? pid} invoked (Quantumglow scope)`,
+        description:
+          "Stake and Vote transactions touch Solana's consensus-relevant identity layer, targeted for Phase 2 Quantumglow migration (BLS12-381 to hash-based Ax) by the end of 2027.",
+        affectedAddress: pid,
+        affectedLabel: KNOWN_PROGRAMS[pid]?.label ?? pid,
+        evidence: `Program ${pid} invoked in slot ${parsedTx.slot}.`,
+        standardRef: "Solana Quantumglow (End of 2027)",
+        recommendation:
+          "Prepare PQ Key Registry backup commitments for stake and vote authorities ahead of Quantumglow.",
+      });
+    }
+  }
+
   findings.push({
     id: "tx-pqc-sizing",
     scope: "pqc_standard",
-    severity: mlDsa44Fits ? "info" : "medium",
+    severity: mlDsa44Fits ? "info" : falcon512Fits ? "low" : "medium",
     title: mlDsa44Fits
-      ? "Transaction payload fits NIST FIPS 204 (ML-DSA-44) under Solana v1 limits"
-      : "Transaction payload exceeds 4,096 B v1 budget if migrated to ML-DSA-44",
+      ? "Transaction fits Falcon-512, Vector XMSS, and ML-DSA-44 under v1 (4,096 B)"
+      : falcon512Fits
+        ? "Transaction fits Falcon-512 & Vector XMSS under v1, but exceeds 4,096 B for ML-DSA-44"
+        : "Transaction payload exceeds 4,096 B v1 budget even for Falcon-512",
     description: pqcFitNote,
     affectedAddress: null,
     affectedLabel: `v${version} · ${wireBytes} B wire size`,
-    evidence: `wireBytes=${wireBytes}, signatures=${signaturesCount}, estimated ML-DSA-44 total=${mlDsa44Total} B, SLH-DSA total=${slhDsaTotal} B.`,
-    standardRef: "NIST FIPS 204 / FIPS 205 / Solana v1 (4,096 B)",
+    evidence: `wireBytes=${wireBytes}, signatures=${signaturesCount}, Falcon-512=${falcon512Total} B, Vector XMSS=${vectorXmssTotal} B, ML-DSA-44=${mlDsa44Total} B, SLH-DSA-128s=${slhDsaTotal} B, supportsAlt=${supportsAlt}.`,
+    standardRef: "NIST FIPS 204 / 205 / 206 / SIMD-0385 (4,096 B v1)",
     recommendation: mlDsa44Fits
-      ? "Monitor Solana v1 transaction and audited FIPS 204 verifier readiness."
-      : "Use Address Lookup Tables (ALTs) or split account-heavy instructions so future PQC signatures fit within the 4,096 B v1 packet budget.",
+      ? "This payload fits compact and ML-DSA-44 post-quantum signatures inside Solana's 4,096 B v1 format."
+      : "Note that Solana v1 does NOT support Address Lookup Tables (ALTs). Reduce static accounts, split account-heavy instructions, use Falcon-512 (666 B), or plan for Anza's March 2027 post-4,096 B transaction size increase.",
   });
 
   const severityOrder: Record<string, number> = {
@@ -1864,9 +2205,14 @@ export async function analyzeTransactionLive(
       wireBytes,
       txLimitBytes,
       remainingBytes,
+      supportsAlt,
+      falcon512Fits,
+      vectorWinternitzFits,
+      vectorXmssFits,
       mlDsa44Fits,
       xmssFits,
       slhDsaFits,
+      v1HeaderLimitsNote,
       note: pqcFitNote,
     },
     signers,

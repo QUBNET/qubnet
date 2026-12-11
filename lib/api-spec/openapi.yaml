@@ -380,21 +380,36 @@ components:
           type: integer
         remainingBytes:
           type: integer
+        supportsAlt:
+          type: boolean
+        falcon512Fits:
+          type: boolean
+        vectorWinternitzFits:
+          type: boolean
+        vectorXmssFits:
+          type: boolean
         mlDsa44Fits:
           type: boolean
         xmssFits:
           type: boolean
         slhDsaFits:
           type: boolean
+        v1HeaderLimitsNote:
+          type: string
         note:
           type: string
       required:
         - wireBytes
         - txLimitBytes
         - remainingBytes
+        - supportsAlt
+        - falcon512Fits
+        - vectorWinternitzFits
+        - vectorXmssFits
         - mlDsa44Fits
         - xmssFits
         - slhDsaFits
+        - v1HeaderLimitsNote
         - note
 
     TxAccountEntry:
@@ -403,6 +418,8 @@ components:
         address:
           type: string
         signer:
+          type: boolean
+        isFeePayer:
           type: boolean
         writable:
           type: boolean
@@ -414,6 +431,14 @@ components:
             - loaded_readonly
         onCurve:
           type: boolean
+        curveStatus:
+          type: string
+          enum:
+            - canonical_on_curve
+            - small_order_torsion
+            - non_canonical_encoding
+            - off_curve_pda
+            - invalid
         exposure:
           $ref: "#/components/schemas/ExposureClass"
         preLamports:
@@ -427,9 +452,11 @@ components:
       required:
         - address
         - signer
+        - isFeePayer
         - writable
         - source
         - onCurve
+        - curveStatus
         - exposure
         - preLamports
         - postLamports
@@ -1028,6 +1055,26 @@ components:
         - v1TxBytes
         - note
 
+    SolanaRoadmapMilestone:
+      type: object
+      properties:
+        phase:
+          type: string
+        title:
+          type: string
+        target:
+          type: string
+        status:
+          type: string
+        detail:
+          type: string
+      required:
+        - phase
+        - title
+        - target
+        - status
+        - detail
+
     PqcAssessment:
       type: object
       properties:
@@ -1039,10 +1086,18 @@ components:
             $ref: "#/components/schemas/PqcStandardEntry"
         solanaLimits:
           $ref: "#/components/schemas/SolanaTxLimits"
+        solanaRoadmap:
+          type: array
+          items:
+            $ref: "#/components/schemas/SolanaRoadmapMilestone"
+        aiThreatNote:
+          type: string
       required:
         - curveAnalysis
         - standards
         - solanaLimits
+        - solanaRoadmap
+        - aiThreatNote
 
     WalletScanResponse:
       type: object

@@ -153,9 +153,14 @@ export interface TxPqcFit {
   wireBytes: number;
   txLimitBytes: number;
   remainingBytes: number;
+  supportsAlt: boolean;
+  falcon512Fits: boolean;
+  vectorWinternitzFits: boolean;
+  vectorXmssFits: boolean;
   mlDsa44Fits: boolean;
   xmssFits: boolean;
   slhDsaFits: boolean;
+  v1HeaderLimitsNote: string;
   note: string;
 }
 
@@ -168,12 +173,25 @@ export const TxAccountEntrySource = {
   loaded_readonly: 'loaded_readonly',
 } as const;
 
+export type TxAccountEntryCurveStatus = typeof TxAccountEntryCurveStatus[keyof typeof TxAccountEntryCurveStatus];
+
+
+export const TxAccountEntryCurveStatus = {
+  canonical_on_curve: 'canonical_on_curve',
+  small_order_torsion: 'small_order_torsion',
+  non_canonical_encoding: 'non_canonical_encoding',
+  off_curve_pda: 'off_curve_pda',
+  invalid: 'invalid',
+} as const;
+
 export interface TxAccountEntry {
   address: string;
   signer: boolean;
+  isFeePayer: boolean;
   writable: boolean;
   source: TxAccountEntrySource;
   onCurve: boolean;
+  curveStatus: TxAccountEntryCurveStatus;
   exposure: ExposureClass;
   /** @nullable */
   preLamports: number | null;
@@ -473,10 +491,20 @@ export interface SolanaTxLimits {
   note: string;
 }
 
+export interface SolanaRoadmapMilestone {
+  phase: string;
+  title: string;
+  target: string;
+  status: string;
+  detail: string;
+}
+
 export interface PqcAssessment {
   curveAnalysis: CurveAnalysis;
   standards: PqcStandardEntry[];
   solanaLimits: SolanaTxLimits;
+  solanaRoadmap: SolanaRoadmapMilestone[];
+  aiThreatNote: string;
 }
 
 export type WalletScanResponseMode = typeof WalletScanResponseMode[keyof typeof WalletScanResponseMode];

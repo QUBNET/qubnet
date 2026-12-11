@@ -10,8 +10,13 @@ export interface TxPqcFit {
   wireBytes: number;
   txLimitBytes: number;
   remainingBytes: number;
+  supportsAlt: boolean;
+  falcon512Fits: boolean;
+  vectorWinternitzFits: boolean;
+  vectorXmssFits: boolean;
   mlDsa44Fits: boolean;
   xmssFits: boolean;
   slhDsaFits: boolean;
+  v1HeaderLimitsNote: string;
   note: string;
 }

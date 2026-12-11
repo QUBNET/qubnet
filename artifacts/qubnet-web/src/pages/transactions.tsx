@@ -215,44 +215,36 @@ export default function Transactions() {
             kicker="02"
             title="Post-quantum signature fit (Solana v1 4,096 B budget)"
             testId="panel-tx-pqc-fit"
-            right={<span className="font-mono text-[10px] text-muted-foreground">{result.rpcEndpoint}</span>}
+            right={
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {result.pqcFit.supportsAlt ? "ALTs supported (v0)" : "No ALTs (v1 / legacy)"} · {result.rpcEndpoint}
+              </span>
+            }
           >
-            <div className="grid gap-3 md:grid-cols-3 mb-3">
-              <div className="border border-border rounded-sm p-3 bg-background/60 flex items-center justify-between">
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-muted-foreground">NIST FIPS 204</div>
-                  <div className="font-semibold text-[13px]">ML-DSA-44 (2,420 B/sig)</div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 mb-3">
+              {[
+                { std: "NIST FIPS 206 (Draft)", name: "Falcon-512 (666 B/sig)", fits: result.pqcFit.falcon512Fits },
+                { std: "Vector · DKKW25 (stateful)", name: "Winternitz (849 B/sig)", fits: result.pqcFit.vectorWinternitzFits },
+                { std: "Vector · DKKW25 (stateful)", name: "XMSS h=8 (1,037 B/sig)", fits: result.pqcFit.vectorXmssFits },
+                { std: "NIST FIPS 204", name: "ML-DSA-44 (2,420 B/sig)", fits: result.pqcFit.mlDsa44Fits },
+                { std: "NIST SP 800-208 (stateful)", name: "RFC 8391 XMSS (~2,500 B)", fits: result.pqcFit.xmssFits },
+                { std: "NIST FIPS 205", name: "SLH-DSA-128s (7,856 B/sig)", fits: result.pqcFit.slhDsaFits },
+              ].map((item) => (
+                <div key={item.name} className="border border-border rounded-sm p-2.5 bg-background/60 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] uppercase text-muted-foreground truncate">{item.std}</div>
+                    <div className="font-semibold text-[12.5px] truncate">{item.name}</div>
+                  </div>
+                  {item.fits ? (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-accent shrink-0"><CheckCircle2 className="h-3.5 w-3.5" /> fits v1</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] shrink-0" style={{ color: sevVar("critical") }}><XCircle className="h-3.5 w-3.5" /> exceeds v1</span>
+                  )}
                 </div>
-                {result.pqcFit.mlDsa44Fits ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-accent"><CheckCircle2 className="h-3.5 w-3.5" /> fits v1</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px]" style={{ color: sevVar("critical") }}><XCircle className="h-3.5 w-3.5" /> exceeds v1</span>
-                )}
-              </div>
-              <div className="border border-border rounded-sm p-3 bg-background/60 flex items-center justify-between">
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-muted-foreground">NIST SP 800-208</div>
-                  <div className="font-semibold text-[13px]">XMSS (~2,500 B/sig, stateful)</div>
-                </div>
-                {result.pqcFit.xmssFits ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-accent"><CheckCircle2 className="h-3.5 w-3.5" /> fits v1</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px]" style={{ color: sevVar("critical") }}><XCircle className="h-3.5 w-3.5" /> exceeds v1</span>
-                )}
-              </div>
-              <div className="border border-border rounded-sm p-3 bg-background/60 flex items-center justify-between">
-                <div>
-                  <div className="font-mono text-[10px] uppercase text-muted-foreground">NIST FIPS 205</div>
-                  <div className="font-semibold text-[13px]">SLH-DSA (7,856+ B/sig)</div>
-                </div>
-                {result.pqcFit.slhDsaFits ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-accent"><CheckCircle2 className="h-3.5 w-3.5" /> fits v1</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px]" style={{ color: sevVar("critical") }}><XCircle className="h-3.5 w-3.5" /> exceeds v1</span>
-                )}
-              </div>
+              ))}
             </div>
             <p className="text-[12.5px] text-foreground/85">{result.pqcFit.note}</p>
+            <p className="text-[11.5px] text-muted-foreground mt-1.5 font-mono">{result.pqcFit.v1HeaderLimitsNote}</p>
           </Panel>
 
           {/* Security & PQC Findings */}
@@ -431,9 +423,13 @@ export default function Transactions() {
                       <td className="px-3 py-1.5"><Addr value={a.address} n={6} /></td>
                       <td className="px-3">
                         <div className="flex flex-wrap gap-1">
+                          {a.isFeePayer && <Tag tone="primary">fee payer</Tag>}
                           {a.signer && <Tag tone="primary">signer</Tag>}
                           {a.writable && <Tag>writable</Tag>}
                           {a.source !== "static" && <Tag tone="accent">ALT</Tag>}
+                          {(a.curveStatus === "small_order_torsion" || a.curveStatus === "non_canonical_encoding") && (
+                            <Tag tone="primary">SIMD-0376 {a.curveStatus.replace(/_/g, " ")}</Tag>
+                          )}
                         </div>
                       </td>
                       <td className="px-3">

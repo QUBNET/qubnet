@@ -188,6 +188,46 @@ export default function Overview() {
             )}
           </Panel>
 
+          {/* PQ Migration Readiness Checklist */}
+          <Panel
+            kicker="02B"
+            title="Solana post-quantum migration readiness (Phase 1: March 31, 2027)"
+            testId="panel-pq-readiness"
+            right={<span className="font-mono text-[10px] uppercase text-muted-foreground">PQ Key Registry · Ed25519-PoKoS · Quantumglow</span>}
+          >
+            <div className="grid gap-3 md:grid-cols-3 text-[12px]">
+              <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
+                <div className="font-mono text-[10px] uppercase text-muted-foreground">1 · Seed vs. raw key (Ed25519-PoKoS)</div>
+                <div className="font-semibold">
+                  {r.wallet.onCurve ? "On-curve Ed25519 keypair" : "Off-curve PDA (no private key)"}
+                </div>
+                <p className="text-muted-foreground leading-snug">
+                  {r.wallet.onCurve
+                    ? "Confirm this wallet was generated from a seed phrase. Seed-derived Ed25519 keys can recover via Ed25519-PoKoS (~400 kB ZK proof) even post-Q-day; raw imported keys have no PoKoS path."
+                    : "No Ed25519 private key exists for this address. Migration depends on the owning program's authorization logic and upgrade authority."}
+                </p>
+              </div>
+              <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
+                <div className="font-mono text-[10px] uppercase text-muted-foreground">2 · PQ Key Registry (Q1 2027)</div>
+                <div className="font-semibold">Multi-scheme backup commitment</div>
+                <p className="text-muted-foreground leading-snug">
+                  Plan to register a 32-byte Merkle root (~0.0014 SOL refundable deposit) combining a compact lattice key (Falcon-512 / ML-DSA-44) and a hash-based backup (SLH-DSA-128s) for cryptographic agility.
+                </p>
+              </div>
+              <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
+                <div className="font-mono text-[10px] uppercase text-muted-foreground">3 · Connected surface & consensus</div>
+                <div className="font-semibold">
+                  {r.summary.upgradeableProgramsCount} upgradeable · {r.findings.filter((f) => f.id.includes("ecc-precompile")).length} ECC precompile · {r.findings.filter((f) => f.id.includes("consensus")).length} Stake/Vote
+                </div>
+                <p className="text-muted-foreground leading-snug">
+                  {r.findings.some((f) => f.id.startsWith("wallet-vector-scheme"))
+                    ? "Blueshift Vector account detected on this address. Keep Ed25519 fee-payer balances minimal until base-layer PQ ships."
+                    : "Most programs inherit Solana's base PQ switch automatically, except custom ECC precompile verifiers (bridges) and Stake/Vote accounts (Phase 2 Quantumglow, end of 2027)."}
+                </p>
+              </div>
+            </div>
+          </Panel>
+
           {/* Charts */}
           <div className="grid gap-3 xl:grid-cols-[1.4fr_1fr_1fr]">
             <Panel kicker="03" title="Transaction activity">

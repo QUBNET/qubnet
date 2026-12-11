@@ -6,14 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ExposureClass } from './exposureClass';
+import type { TxAccountEntryCurveStatus } from './txAccountEntryCurveStatus';
 import type { TxAccountEntrySource } from './txAccountEntrySource';
 
 export interface TxAccountEntry {
   address: string;
   signer: boolean;
+  isFeePayer: boolean;
   writable: boolean;
   source: TxAccountEntrySource;
   onCurve: boolean;
+  curveStatus: TxAccountEntryCurveStatus;
   exposure: ExposureClass;
   /** @nullable */
   preLamports: number | null;

@@ -183,7 +183,15 @@ export const ScanWalletResponse = zod.object({
   "legacyTxBytes": zod.int(),
   "v1TxBytes": zod.int(),
   "note": zod.string()
-})
+}),
+  "solanaRoadmap": zod.array(zod.object({
+  "phase": zod.string(),
+  "title": zod.string(),
+  "target": zod.string(),
+  "status": zod.string(),
+  "detail": zod.string()
+})),
+  "aiThreatNote": zod.string()
 })
 })
 
@@ -288,9 +296,14 @@ export const AnalyzeTransactionResponse = zod.object({
   "wireBytes": zod.int(),
   "txLimitBytes": zod.int(),
   "remainingBytes": zod.int(),
+  "supportsAlt": zod.boolean(),
+  "falcon512Fits": zod.boolean(),
+  "vectorWinternitzFits": zod.boolean(),
+  "vectorXmssFits": zod.boolean(),
   "mlDsa44Fits": zod.boolean(),
   "xmssFits": zod.boolean(),
   "slhDsaFits": zod.boolean(),
+  "v1HeaderLimitsNote": zod.string(),
   "note": zod.string()
 }),
   "signers": zod.array(zod.object({
@@ -306,9 +319,11 @@ export const AnalyzeTransactionResponse = zod.object({
   "accounts": zod.array(zod.object({
   "address": zod.string(),
   "signer": zod.boolean(),
+  "isFeePayer": zod.boolean(),
   "writable": zod.boolean(),
   "source": zod.enum(['static', 'loaded_writable', 'loaded_readonly']),
   "onCurve": zod.boolean(),
+  "curveStatus": zod.enum(['canonical_on_curve', 'small_order_torsion', 'non_canonical_encoding', 'off_curve_pda', 'invalid']),
   "exposure": zod.enum(['ON_CURVE_FUNDED', 'ON_CURVE_EMPTY', 'OFF_CURVE_PDA', 'SYSTEM', 'INVALID']),
   "preLamports": zod.number().nullable(),
   "postLamports": zod.number().nullable(),
@@ -400,7 +415,15 @@ export const GetPqcStandardsResponse = zod.object({
   "legacyTxBytes": zod.int(),
   "v1TxBytes": zod.int(),
   "note": zod.string()
-})
+}),
+  "solanaRoadmap": zod.array(zod.object({
+  "phase": zod.string(),
+  "title": zod.string(),
+  "target": zod.string(),
+  "status": zod.string(),
+  "detail": zod.string()
+})),
+  "aiThreatNote": zod.string()
 })
 
 

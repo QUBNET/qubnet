@@ -7,10 +7,13 @@
  */
 import type { CurveAnalysis } from './curveAnalysis';
 import type { PqcStandardEntry } from './pqcStandardEntry';
+import type { SolanaRoadmapMilestone } from './solanaRoadmapMilestone';
 import type { SolanaTxLimits } from './solanaTxLimits';
 
 export interface PqcAssessment {
   curveAnalysis: CurveAnalysis;
   standards: PqcStandardEntry[];
   solanaLimits: SolanaTxLimits;
+  solanaRoadmap: SolanaRoadmapMilestone[];
+  aiThreatNote: string;
 }

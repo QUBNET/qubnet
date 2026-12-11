@@ -109,11 +109,57 @@ function recoverX(y: bigint, sign: bigint): bigint | null {
 }
 
 /**
- * Returns true if the 32-byte Solana public key decodes to a valid
- * RFC 8032 Ed25519 curve point (keypair can exist).
- * Returns false if off-curve (Program Derived Address, no private key).
+ * Twisted Edwards point addition on Ed25519 (a = -1):
+ *   x3 = (x1*y2 + y1*x2) / (1 + d*x1*x2*y1*y2)
+ *   y3 = (y1*y2 + x1*x2) / (1 - d*x1*x2*y1*y2)
  */
-export function isOnEd25519Curve(pubkeyBytes: Uint8Array): boolean {
+function edAdd(
+  p1: [bigint, bigint],
+  p2: [bigint, bigint],
+): [bigint, bigint] {
+  const [x1, y1] = p1;
+  const [x2, y2] = p2;
+  const x1x2 = (x1 * x2) % P;
+  const y1y2 = (y1 * y2) % P;
+  const dx1x2y1y2 = (((D * x1x2) % P) * y1y2) % P;
+  const xNum = mod(x1 * y2 + y1 * x2, P);
+  const xDen = mod(1n + dx1x2y1y2, P);
+  const yNum = mod(y1y2 + x1x2, P);
+  const yDen = mod(1n - dx1x2y1y2, P);
+  const x3 = (xNum * modPow(xDen, P - 2n, P)) % P;
+  const y3 = (yNum * modPow(yDen, P - 2n, P)) % P;
+  return [x3, y3];
+}
+
+function isSmallOrderPoint(x: bigint, y: bigint): boolean {
+  // Check whether 8 * P == (0, 1) (the 8-torsion subgroup rejected by SIMD-0376 and Vector)
+  const p2 = edAdd([x, y], [x, y]);
+  const p4 = edAdd(p2, p2);
+  const p8 = edAdd(p4, p4);
+  return p8[0] === 0n && p8[1] === 1n;
+}
+
+export type Ed25519PointStatus =
+  | "canonical_on_curve"
+  | "small_order_torsion"
+  | "non_canonical_encoding"
+  | "off_curve_pda";
+
+export interface Ed25519PointInspection {
+  onCurve: boolean;
+  canonicalEncoding: boolean;
+  isSmallOrder: boolean;
+  status: Ed25519PointStatus;
+}
+
+/**
+ * Detailed RFC 8032 + SIMD-0376 Ed25519 point inspection:
+ * distinguishes canonical prime-order keys, the 8 small-order torsion points,
+ * non-canonical y-encodings (y >= P), and genuine off-curve PDAs.
+ */
+export function inspectEd25519Point(
+  pubkeyBytes: Uint8Array,
+): Ed25519PointInspection {
   if (pubkeyBytes.length !== 32) {
     throw new Error("Ed25519 public keys must be exactly 32 bytes");
   }
@@ -123,7 +169,50 @@ export function isOnEd25519Curve(pubkeyBytes: Uint8Array): boolean {
   }
   const sign = (y >> 255n) & 1n;
   y &= (1n << 255n) - 1n;
-  return recoverX(y, sign) !== null;
+
+  if (y >= P) {
+    return {
+      onCurve: false,
+      canonicalEncoding: false,
+      isSmallOrder: false,
+      status: "non_canonical_encoding",
+    };
+  }
+
+  const x = recoverX(y, sign);
+  if (x === null) {
+    return {
+      onCurve: false,
+      canonicalEncoding: true,
+      isSmallOrder: false,
+      status: "off_curve_pda",
+    };
+  }
+
+  if (isSmallOrderPoint(x, y)) {
+    return {
+      onCurve: true,
+      canonicalEncoding: true,
+      isSmallOrder: true,
+      status: "small_order_torsion",
+    };
+  }
+
+  return {
+    onCurve: true,
+    canonicalEncoding: true,
+    isSmallOrder: false,
+    status: "canonical_on_curve",
+  };
+}
+
+/**
+ * Returns true if the 32-byte Solana public key decodes to a valid
+ * RFC 8032 Ed25519 curve point (keypair can exist).
+ * Returns false if off-curve (Program Derived Address, no private key).
+ */
+export function isOnEd25519Curve(pubkeyBytes: Uint8Array): boolean {
+  return inspectEd25519Point(pubkeyBytes).onCurve;
 }
 
 export function isValidSolanaAddress(address: string): boolean {
@@ -254,6 +343,10 @@ export const KNOWN_PROGRAMS: Record<string, KnownProgramInfo> = {
     label: "Marinade Finance",
     category: "defi",
   },
+  vectorcLBXJ2TuoKuUygkEi6FWqvBnbHDEDWoYamfjV: {
+    label: "Blueshift Vector (Multi-Scheme PQC)",
+    category: "governance",
+  },
 };
 
 export const SPL_TOKEN_PROGRAM_ID =
@@ -263,3 +356,10 @@ export const TOKEN_2022_PROGRAM_ID =
 export const BPF_UPGRADEABLE_LOADER_ID =
   "BPFLoaderUpgradeab1e11111111111111111111111";
 export const SYSTEM_PROGRAM_ID = "11111111111111111111111111111111";
+export const VECTOR_PROGRAM_ID = "vectorcLBXJ2TuoKuUygkEi6FWqvBnbHDEDWoYamfjV";
+export const ED25519_PRECOMPILE_ID =
+  "Ed25519SigVerify111111111111111111111111111";
+export const SECP256K1_PRECOMPILE_ID =
+  "KeccakSecp256k11111111111111111111111111111";
+export const VOTE_PROGRAM_ID = "Vote111111111111111111111111111111111111111";
+export const STAKE_PROGRAM_ID = "Stake11111111111111111111111111111111111111";

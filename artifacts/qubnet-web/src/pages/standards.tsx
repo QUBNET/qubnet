@@ -9,7 +9,7 @@ export default function Standards() {
   const q = useGetPqcStandards({ query: { queryKey: getGetPqcStandardsQueryKey(), staleTime: Infinity } });
   if (q.isLoading) return <PageSkeleton />;
   if (q.isError || !q.data) return <ErrorBox message="Could not load the PQC standards reference." onRetry={() => q.refetch()} />;
-  const { curveAnalysis: c, standards, solanaLimits: L } = q.data;
+  const { curveAnalysis: c, standards, solanaLimits: L, solanaRoadmap, aiThreatNote } = q.data;
   const max = L.v1TxBytes;
 
   return (
@@ -89,9 +89,29 @@ export default function Standards() {
             <div><span className="font-mono text-[10px] uppercase text-muted-foreground">Off-curve PDAs · </span>{c.pdaOffCurveProtection}</div>
             <div><span className="font-mono text-[10px] uppercase text-muted-foreground">Address = public key · </span>{c.addressIsPublicKey ? "Yes — a Solana on-curve address is the raw Ed25519 public key, exposed from first receipt." : "No"}</div>
             <p className="text-muted-foreground">{c.arxiv261213694Summary}</p>
+            <div className="p-2.5 rounded-sm border border-border bg-background/60 text-[12px]">
+              <div className="font-mono text-[10px] uppercase text-muted-foreground mb-1">Dual quantum + AI threat · cryptographic agility</div>
+              <p className="text-foreground/85">{aiThreatNote}</p>
+            </div>
           </div>
         </Panel>
       </div>
+
+      {/* Solana Two-Phase Post-Quantum Roadmap */}
+      <Panel kicker="R" title="Solana post-quantum roadmap (Anza & Solana Foundation · Dec 2026)" testId="panel-solana-roadmap">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {solanaRoadmap.map((m) => (
+            <div key={m.title} className="border border-border rounded-sm p-3 bg-background/60 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{m.phase}</span>
+                <Tag tone={m.status === "live" ? "accent" : m.status === "prototype" ? "primary" : undefined}>{m.target}</Tag>
+              </div>
+              <div className="font-semibold text-[13px]">{m.title}</div>
+              <p className="text-[12px] text-muted-foreground leading-snug">{m.detail}</p>
+            </div>
+          ))}
+        </div>
+      </Panel>
     </div>
   );
 }
