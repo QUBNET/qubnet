@@ -11,5 +11,4 @@ export type WalletScanResponseMode = typeof WalletScanResponseMode[keyof typeof 
 
 export const WalletScanResponseMode = {
   live: 'live',
-  sample: 'sample',
 } as const;

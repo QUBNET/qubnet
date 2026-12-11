@@ -20,7 +20,7 @@ export function exportMarkdown(r: WalletScanResponse) {
   const s = r.summary;
   const c = r.coverage;
   const L: string[] = [];
-  L.push(`# Qubnet Security Report${r.mode === "sample" ? " (Offline Sample)" : ""}`, "");
+  L.push(`# Qubnet Security Report`, "");
   L.push(`- Address: \`${r.wallet.address}\``, `- Network: ${r.network}`, `- RPC: ${r.rpcEndpoint}`, `- Scanned: ${r.scannedAt}`, `- Mode: ${r.mode} (read-only, no signatures requested)`, "");
   L.push(`## Summary`, `- Overall risk: **${s.overallRiskLevel}**`, `- PQC readiness score: ${s.pqcReadinessScore}`, `- Findings: ${s.totalFindings} (critical ${s.findingsBySeverity.critical}, high ${s.findingsBySeverity.high}, medium ${s.findingsBySeverity.medium}, low ${s.findingsBySeverity.low}, info ${s.findingsBySeverity.info})`, `- SOL balance: ${r.wallet.solBalance} SOL (no fiat valuation)`, "");
   L.push(`## Coverage`, `- Signatures scanned: ${c.signaturesScanned}`, `- Transactions fetched: ${c.transactionsFetched} (failed to fetch: ${c.transactionsFailedToFetch})`, `- More history available: ${c.hasMoreHistory}`, "Coverage reflects available RPC history only, not guaranteed full genesis history.", ...c.warnings.map((w) => `- Warning: ${w}`), "");

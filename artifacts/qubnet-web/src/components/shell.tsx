@@ -26,7 +26,6 @@ function Mark() {
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const { report, isScanning } = useScan();
-  const sample = report?.mode === "sample";
   return (
     <div className="min-h-[100dvh] md:grid md:grid-cols-[232px_1fr]">
       <aside className="bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-[100dvh] flex md:flex-col border-r border-sidebar-border">
@@ -65,9 +64,9 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="min-w-0 grid-paper">
         <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background/90 backdrop-blur px-4 md:px-6 py-2">
           <div className="flex items-center gap-2 min-w-0" data-testid="status-active-report">
-            <span className={cn("h-2 w-2 rounded-full", isScanning && "blink")} style={{ background: isScanning ? "hsl(var(--primary))" : report ? (sample ? "hsl(var(--sev-medium))" : "hsl(var(--accent))") : "hsl(var(--muted-foreground))" }} />
+            <span className={cn("h-2 w-2 rounded-full", isScanning && "blink")} style={{ background: isScanning ? "hsl(var(--primary))" : report ? "hsl(var(--accent))" : "hsl(var(--muted-foreground))" }} />
             <span className="font-mono text-[11px] uppercase tracking-wider">
-              {isScanning ? "Scanning…" : !report ? "No report" : sample ? "Offline Sample" : `Live · ${report.network}`}
+              {isScanning ? "Scanning…" : !report ? "Ready · Live RPC" : `Live · ${report.network}`}
             </span>
             {report && <span className="font-mono text-[11px] text-muted-foreground truncate">{short(report.wallet.address, 6)}</span>}
             {report && (
@@ -87,11 +86,6 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
-        {sample && (
-          <div className="border-b border-[hsl(var(--sev-medium)/0.35)] bg-[hsl(var(--sev-medium)/0.08)] px-4 md:px-6 py-1.5 font-mono text-[11px] text-foreground/80" data-testid="banner-sample">
-            OFFLINE SAMPLE — deterministic demonstration data, not a live chain read. Run a live scan from Overview to analyze a real address.
-          </div>
-        )}
         <main className="px-4 md:px-6 py-5 max-w-[1440px]">{children}</main>
       </div>
     </div>

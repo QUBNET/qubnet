@@ -5,7 +5,6 @@ import {
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
-  buildSampleScan,
   classifyAddressWithOptionalLive,
   scanWalletLive,
 } from "../lib/solana-scanner";
@@ -37,10 +36,6 @@ router.post("/scan/wallet", async (req, res) => {
         : 502;
     res.status(status).json({ error: message });
   }
-});
-
-router.get("/scan/sample", (_req, res) => {
-  res.json(buildSampleScan());
 });
 
 router.post("/scan/address", async (req, res) => {

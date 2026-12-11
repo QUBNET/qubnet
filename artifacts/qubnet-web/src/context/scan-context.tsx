@@ -1,7 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import {
-  useGetSampleScan,
-  getGetSampleScanQueryKey,
   useScanWallet,
   type WalletScanRequest,
   type WalletScanResponse,
@@ -14,7 +12,6 @@ type Ctx = {
   error: string | null;
   lastRequest: WalletScanRequest | null;
   runScan: (req: WalletScanRequest, append?: boolean) => void;
-  loadSample: () => void;
   retry: () => void;
 };
 
@@ -26,10 +23,8 @@ function errMsg(e: unknown) {
 }
 
 export function ScanProvider({ children }: { children: ReactNode }) {
-  const sample = useGetSampleScan({ query: { queryKey: getGetSampleScanQueryKey(), staleTime: Infinity } });
   const scan = useScanWallet();
   const [live, setLive] = useState<WalletScanResponse | null>(null);
-  const [useSample, setUseSample] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastRequest, setLastRequest] = useState<WalletScanRequest | null>(null);
 
@@ -56,7 +51,6 @@ export function ScanProvider({ children }: { children: ReactNode }) {
                   }
                 : r,
             );
-            setUseSample(false);
           },
           onError: (e) => setError(errMsg(e)),
         },
@@ -66,30 +60,19 @@ export function ScanProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const loadSample = useCallback(() => {
-    setError(null);
-    setUseSample(true);
-  }, []);
-
   const retry = useCallback(() => {
     if (lastRequest) runScan(lastRequest);
-    else sample.refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastRequest, runScan]);
-
-  const report = useSample ? sample.data : live ?? undefined;
-  const sampleErr = useSample && sample.error ? errMsg(sample.error) : null;
 
   return (
     <ScanCtx.Provider
       value={{
-        report,
-        isLoading: useSample && sample.isLoading,
+        report: live ?? undefined,
+        isLoading: false,
         isScanning: scan.isPending,
-        error: error ?? sampleErr,
+        error,
         lastRequest,
         runScan,
-        loadSample,
         retry,
       }}
     >

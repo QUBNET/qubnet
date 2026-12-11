@@ -68,7 +68,12 @@ export default function Accounts() {
         <h1 className="font-display text-2xl font-bold uppercase tracking-wide">Holdings, accounts & curve classifier</h1>
         <p className="text-sm text-muted-foreground">Balances shown in SOL and token UI amounts only. Qubnet never assigns fiat prices.</p>
       </div>
-      {!r ? <Empty icon={<Coins className="h-4 w-4" />} title="No active scan" body="Run a scan from Overview to populate holdings." /> : (
+      {!r ? (
+        <div className="space-y-3">
+          <Empty icon={<Coins className="h-4 w-4" />} title="No live scan yet" body="Run a live on-chain scan from Overview to inspect wallet holdings, delegates, Token-2022 extensions, and touched accounts." />
+          <Classifier />
+        </div>
+      ) : (
         <>
           <Panel kicker="H" title={`Holdings · ${r.holdings.length + 1}`} testId="panel-holdings">
             <div className="-m-3.5 overflow-x-auto">

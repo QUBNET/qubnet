@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Plug, Search, Database, ChevronsDown, ShieldAlert, Inbox, Info } from "lucide-react";
+import { Plug, Search, ChevronsDown, ShieldAlert, Inbox, Info } from "lucide-react";
 import type { SecurityFindingScope, SeverityLevel, SolanaNetwork } from "@workspace/api-client-react";
 import { useScan } from "@/context/scan-context";
 import { useToast } from "@/hooks/use-toast";
@@ -14,7 +14,7 @@ const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const tip = { contentStyle: { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 2, fontFamily: "JetBrains Mono", fontSize: 11 } };
 
 function Scanner() {
-  const { runScan, loadSample, isScanning, report } = useScan();
+  const { runScan, isScanning } = useScan();
   const { toast } = useToast();
   const [address, setAddress] = useState("");
   const [network, setNetwork] = useState<SolanaNetwork>("mainnet-beta");
@@ -87,11 +87,7 @@ function Scanner() {
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         {address && !valid && <span className="text-destructive font-mono">Not a valid base58 address (32–44 chars)</span>}
-        <span>Wallet connection reads the public key only — signTransaction, signMessage and sendTransaction are never called.</span>
-        <button data-testid="button-load-sample" onClick={loadSample} disabled={report?.mode === "sample"}
-          className="ml-auto inline-flex items-center gap-1 font-mono uppercase text-[10px] tracking-wider text-foreground hover:text-primary disabled:opacity-40">
-          <Database className="h-3 w-3" /> Load offline sample
-        </button>
+        <span>Wallet connection reads the public key only — signTransaction, signMessage and sendTransaction are never called. All scan data is read live from Solana RPC.</span>
       </div>
     </Panel>
   );
@@ -123,7 +119,7 @@ export default function Overview() {
       <Scanner />
       {error && <ErrorBox message={error} onRetry={retry} />}
       {isLoading ? <PageSkeleton /> : !r ? (
-        <Empty icon={<ShieldAlert className="h-4 w-4" />} title="No active report" body="Enter an address and run a live scan, or load the offline sample." />
+        <Empty icon={<ShieldAlert className="h-4 w-4" />} title="Ready for a live on-chain scan" body="Connect your Solana wallet (read-only) or enter any Solana public address above and click Run Live Scan. Qubnet queries Solana RPC directly and never displays mock or sample data." />
       ) : (
         <div className={cn("space-y-3 transition-opacity", isScanning && "opacity-50 pointer-events-none")}>
           {/* Executive summary */}
