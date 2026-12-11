@@ -29,6 +29,8 @@ import type {
   ErrorResponse,
   HealthStatus,
   PqcAssessment,
+  ProgramInspectRequest,
+  ProgramInspectResponse,
   WalletProfile,
   WalletScanRequest,
   WalletScanResponse
@@ -345,6 +347,82 @@ export const useClassifyAddress = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getClassifyAddressMutationOptions(options), queryClient);
+    }
+
+export const getInspectProgramsUrl = () => {
+
+
+
+
+  return `/api/scan/programs`
+}
+
+/**
+ * Reads live Solana RPC account and BPF Upgradeable Loader ProgramData state for the requested program IDs, evaluating upgradeability, upgrade authority Ed25519 exposure, and PQC risk.
+ * @summary Inspect one or more Solana programs live on-chain
+ */
+export const inspectPrograms = async (programInspectRequest: ProgramInspectRequest, options?: Parameters<typeof customFetch>[1]): Promise<ProgramInspectResponse> => {
+
+  return customFetch<ProgramInspectResponse>(getInspectProgramsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(programInspectRequest)
+  }
+);}
+
+
+
+
+
+export const getInspectProgramsMutationKey = () => ['inspectPrograms'] as const;
+
+export const getInspectProgramsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inspectPrograms>>, TError,InspectProgramsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inspectPrograms>>, TError,InspectProgramsMutationVariables, TContext> => {
+
+const mutationKey = getInspectProgramsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inspectPrograms>>, InspectProgramsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  inspectPrograms(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InspectProgramsMutationResult = NonNullable<Awaited<ReturnType<typeof inspectPrograms>>>
+    export type InspectProgramsMutationBody = BodyType<ProgramInspectRequest>
+    export type InspectProgramsMutationError = ErrorType<ErrorResponse>
+    export type InspectProgramsMutationVariables = {data: BodyType<ProgramInspectRequest>}
+
+    /**
+ * Reads live Solana RPC account and BPF Upgradeable Loader ProgramData state for the requested program IDs, evaluating upgradeability, upgrade authority Ed25519 exposure, and PQC risk.
+ * @summary Inspect one or more Solana programs live on-chain
+ */
+export const useInspectPrograms = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inspectPrograms>>, TError,InspectProgramsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof inspectPrograms>>,
+        TError,
+        InspectProgramsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInspectProgramsMutationOptions(options), queryClient);
     }
 
 export const getGetPqcStandardsUrl = () => {

@@ -83,6 +83,62 @@ export interface AddressClassifyRequest {
   fetchLive?: boolean;
 }
 
+export interface ProgramInspectRequest {
+  /**
+     * @minItems 1
+     * @maxItems 25
+     */
+  programIds: string[];
+  network: SolanaNetwork;
+  rpcUrl?: string;
+}
+
+export type ProgramSecurityProfileCategory = typeof ProgramSecurityProfileCategory[keyof typeof ProgramSecurityProfileCategory];
+
+
+export const ProgramSecurityProfileCategory = {
+  system: 'system',
+  token: 'token',
+  defi: 'defi',
+  governance: 'governance',
+  compute: 'compute',
+  custom: 'custom',
+  unknown: 'unknown',
+} as const;
+
+export interface ProgramSecurityProfile {
+  programId: string;
+  label: string;
+  category: ProgramSecurityProfileCategory;
+  exists: boolean;
+  executable: boolean;
+  /** @nullable */
+  owner: string | null;
+  lamports: number;
+  /** @nullable */
+  programDataAddress: string | null;
+  /** @nullable */
+  lastDeploySlot: number | null;
+  /** @nullable */
+  isUpgradeable: boolean | null;
+  /** @nullable */
+  isImmutable: boolean | null;
+  /** @nullable */
+  upgradeAuthority: string | null;
+  /** @nullable */
+  upgradeAuthorityOnCurve: boolean | null;
+  riskLevel: RiskLevel;
+  riskReasons: string[];
+  pqcNote: string;
+}
+
+export interface ProgramInspectResponse {
+  scannedAt: string;
+  network: string;
+  rpcEndpoint: string;
+  programs: ProgramSecurityProfile[];
+}
+
 export interface WalletProfile {
   address: string;
   onCurve: boolean;

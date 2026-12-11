@@ -217,6 +217,46 @@ export const ClassifyAddressResponse = zod.object({
 
 
 /**
+ * Reads live Solana RPC account and BPF Upgradeable Loader ProgramData state for the requested program IDs, evaluating upgradeability, upgrade authority Ed25519 exposure, and PQC risk.
+ * @summary Inspect one or more Solana programs live on-chain
+ */
+export const inspectProgramsBodyProgramIdsMin = 1;
+export const inspectProgramsBodyProgramIdsMax = 25;
+
+
+
+export const InspectProgramsBody = zod.object({
+  "programIds": zod.array(zod.string()).min(inspectProgramsBodyProgramIdsMin).max(inspectProgramsBodyProgramIdsMax),
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "rpcUrl": zod.string().optional()
+})
+
+export const InspectProgramsResponse = zod.object({
+  "scannedAt": zod.string(),
+  "network": zod.string(),
+  "rpcEndpoint": zod.string(),
+  "programs": zod.array(zod.object({
+  "programId": zod.string(),
+  "label": zod.string(),
+  "category": zod.enum(['system', 'token', 'defi', 'governance', 'compute', 'custom', 'unknown']),
+  "exists": zod.boolean(),
+  "executable": zod.boolean(),
+  "owner": zod.string().nullable(),
+  "lamports": zod.number(),
+  "programDataAddress": zod.string().nullable(),
+  "lastDeploySlot": zod.int().nullable(),
+  "isUpgradeable": zod.boolean().nullable(),
+  "isImmutable": zod.boolean().nullable(),
+  "upgradeAuthority": zod.string().nullable(),
+  "upgradeAuthorityOnCurve": zod.boolean().nullable(),
+  "riskLevel": zod.enum(['low', 'medium', 'high', 'critical']),
+  "riskReasons": zod.array(zod.string()),
+  "pqcNote": zod.string()
+}))
+})
+
+
+/**
  * Returns Qubnet's PQC standards conformance reference (FIPS 204, FIPS 205, NIST SP 800-208, FIPS 203), Solana transaction size constraints, and accurate curve-specific quantum estimates.
  * @summary Get NIST PQC standards matrix and arXiv:2612.13694 curve framing
  */

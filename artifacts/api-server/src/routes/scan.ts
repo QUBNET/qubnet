@@ -1,11 +1,13 @@
 import { Router, type IRouter } from "express";
 import {
   ClassifyAddressBody,
+  InspectProgramsBody,
   ScanWalletBody,
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
   classifyAddressWithOptionalLive,
+  inspectProgramsLive,
   scanWalletLive,
 } from "../lib/solana-scanner";
 
@@ -56,6 +58,33 @@ router.post("/scan/address", async (req, res) => {
       error:
         err instanceof Error ? err.message : "Failed to classify Solana address",
     });
+  }
+});
+
+router.post("/scan/programs", async (req, res) => {
+  const parsed = InspectProgramsBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid program inspection request",
+      details: parsed.error.issues.map((i) => i.message).join("; "),
+    });
+    return;
+  }
+
+  try {
+    const result = await inspectProgramsLive(parsed.data);
+    res.json(result);
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to inspect Solana programs";
+    const status =
+      message.includes("Invalid") ||
+      message.includes("required") ||
+      message.includes("Unsupported") ||
+      message.includes("not permitted")
+        ? 400
+        : 502;
+    res.status(status).json({ error: message });
   }
 });
 

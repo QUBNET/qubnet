@@ -234,6 +234,10 @@ export const KNOWN_PROGRAMS: Record<string, KnownProgramInfo> = {
     label: "Raydium CLMM",
     category: "defi",
   },
+  "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": {
+    label: "Pump.fun",
+    category: "defi",
+  },
   SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf: {
     label: "Squads v4 Multisig",
     category: "governance",

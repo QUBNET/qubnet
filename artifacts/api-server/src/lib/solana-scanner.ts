@@ -2,7 +2,10 @@ import type {
   ActivityBucket,
   AddressClassifyRequest,
   ExposureClass,
+  ProgramInspectRequest,
+  ProgramInspectResponse,
   ProgramInteraction,
+  ProgramSecurityProfile,
   RiskLevel,
   SecurityFinding,
   TokenHolding,
@@ -1136,5 +1139,238 @@ export async function scanWalletLive(
     transactions,
     activitySeries: buildActivitySeries(transactions),
     pqcAssessment: buildPqcAssessment(),
+  };
+}
+
+/**
+ * Live on-chain inspection of one or more Solana program IDs via getMultipleAccounts.
+ * Reads BPF Upgradeable Loader ProgramData accounts to determine mutability,
+ * last deploy slot, and whether the upgrade authority is an on-curve Ed25519 key.
+ */
+export async function inspectProgramsLive(
+  req: ProgramInspectRequest,
+): Promise<ProgramInspectResponse> {
+  const uniqueIds = Array.from(
+    new Set(req.programIds.map((id) => id.trim()).filter(Boolean)),
+  );
+  if (uniqueIds.length === 0) {
+    throw new Error("At least one Solana program address is required");
+  }
+  for (const pid of uniqueIds) {
+    if (!isValidSolanaAddress(pid)) {
+      throw new Error(`Invalid Solana program address: ${pid}`);
+    }
+  }
+
+  const rpcUrl = resolveRpcUrl(req.network, req.rpcUrl);
+  const resp = await rpcCall<{
+    value: Array<{
+      owner: string;
+      executable: boolean;
+      lamports: number;
+      data: [string, string];
+    } | null>;
+  }>(rpcUrl, "getMultipleAccounts", [uniqueIds, { encoding: "base64" }]);
+
+  const programDataByPid = new Map<string, string>();
+  const programDataAddrs: string[] = [];
+
+  for (let i = 0; i < uniqueIds.length; i++) {
+    const pid = uniqueIds[i];
+    const acct = resp?.value?.[i];
+    if (acct && acct.owner === BPF_UPGRADEABLE_LOADER_ID) {
+      const buf = Buffer.from(acct.data[0], "base64");
+      if (buf.length >= 36 && buf.readUInt32LE(0) === 2) {
+        const pdAddr = encodeBase58(new Uint8Array(buf.subarray(4, 36)));
+        programDataByPid.set(pid, pdAddr);
+        programDataAddrs.push(pdAddr);
+      }
+    }
+  }
+
+  const pdDetails = new Map<
+    string,
+    {
+      lastDeploySlot: number | null;
+      isUpgradeable: boolean;
+      isImmutable: boolean;
+      upgradeAuthority: string | null;
+      upgradeAuthorityOnCurve: boolean | null;
+    }
+  >();
+
+  if (programDataAddrs.length > 0) {
+    const pdResp = await rpcCall<{
+      value: Array<{ data: [string, string] } | null>;
+    }>(rpcUrl, "getMultipleAccounts", [
+      programDataAddrs,
+      { encoding: "base64" },
+    ]);
+
+    for (let i = 0; i < programDataAddrs.length; i++) {
+      const pdAddr = programDataAddrs[i];
+      const pdAcct = pdResp?.value?.[i];
+      if (!pdAcct) continue;
+      const buf = Buffer.from(pdAcct.data[0], "base64");
+      if (buf.length >= 13 && buf.readUInt32LE(0) === 3) {
+        const slotBig = buf.readBigUInt64LE(4);
+        const lastDeploySlot =
+          slotBig <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(slotBig) : null;
+        const hasAuthority = buf[12] === 1;
+        if (hasAuthority && buf.length >= 45) {
+          const authBytes = new Uint8Array(buf.subarray(13, 45));
+          const authority = encodeBase58(authBytes);
+          const authOnCurve = isOnEd25519Curve(authBytes);
+          pdDetails.set(pdAddr, {
+            lastDeploySlot,
+            isUpgradeable: true,
+            isImmutable: false,
+            upgradeAuthority: authority,
+            upgradeAuthorityOnCurve: authOnCurve,
+          });
+        } else {
+          pdDetails.set(pdAddr, {
+            lastDeploySlot,
+            isUpgradeable: false,
+            isImmutable: true,
+            upgradeAuthority: null,
+            upgradeAuthorityOnCurve: null,
+          });
+        }
+      }
+    }
+  }
+
+  const programs: ProgramSecurityProfile[] = uniqueIds.map((pid, idx) => {
+    const acct = resp?.value?.[idx] ?? null;
+    const known = KNOWN_PROGRAMS[pid];
+    const label =
+      known?.label ?? `Program ${pid.slice(0, 6)}...${pid.slice(-4)}`;
+    const category = known?.category ?? "unknown";
+
+    if (!acct) {
+      return {
+        programId: pid,
+        label,
+        category,
+        exists: false,
+        executable: false,
+        owner: null,
+        lamports: 0,
+        programDataAddress: null,
+        lastDeploySlot: null,
+        isUpgradeable: null,
+        isImmutable: null,
+        upgradeAuthority: null,
+        upgradeAuthorityOnCurve: null,
+        riskLevel: "medium",
+        riskReasons: ["Account not found on the selected Solana network"],
+        pqcNote:
+          "No on-chain account exists at this address on the selected network.",
+      };
+    }
+
+    if (!acct.executable) {
+      return {
+        programId: pid,
+        label,
+        category,
+        exists: true,
+        executable: false,
+        owner: acct.owner,
+        lamports: acct.lamports,
+        programDataAddress: null,
+        lastDeploySlot: null,
+        isUpgradeable: false,
+        isImmutable: null,
+        upgradeAuthority: null,
+        upgradeAuthorityOnCurve: null,
+        riskLevel: "medium",
+        riskReasons: ["Account exists on-chain but is NOT marked executable"],
+        pqcNote:
+          "This address is a non-executable account rather than a deployed Solana program.",
+      };
+    }
+
+    const pdAddr = programDataByPid.get(pid) ?? null;
+    const pd = pdAddr ? pdDetails.get(pdAddr) ?? null : null;
+
+    let isUpgradeable: boolean | null = pd ? pd.isUpgradeable : false;
+    let isImmutable: boolean | null = pd ? pd.isImmutable : true;
+    let upgradeAuthority: string | null = pd ? pd.upgradeAuthority : null;
+    let upgradeAuthorityOnCurve: boolean | null = pd
+      ? pd.upgradeAuthorityOnCurve
+      : null;
+    const lastDeploySlot: number | null = pd ? pd.lastDeploySlot : null;
+
+    if (acct.owner === BPF_UPGRADEABLE_LOADER_ID && !pd) {
+      isUpgradeable = null;
+      isImmutable = null;
+    }
+
+    const riskReasons: string[] = [];
+    let riskLevel: RiskLevel = "low";
+    let pqcNote = "";
+
+    if (isUpgradeable && upgradeAuthorityOnCurve === true) {
+      riskLevel = "critical";
+      riskReasons.push(
+        "Upgradeable program controlled by a single on-curve Ed25519 keypair",
+      );
+      pqcNote =
+        "Critical PQC governance risk: the upgrade authority is an on-curve Ed25519 public key exposed on-chain. Compromising or recovering that single key allows arbitrary bytecode replacement. Migrate upgrade authority to an off-curve multisig/governance PDA or freeze the program.";
+    } else if (isUpgradeable && upgradeAuthorityOnCurve === false) {
+      riskLevel = "medium";
+      riskReasons.push(
+        "Program is upgradeable via BPF Upgradeable Loader (authority is an off-curve PDA)",
+      );
+      pqcNote =
+        "The upgrade authority is an off-curve PDA (no private key of its own), which is stronger than a single EOA, but bytecode remains mutable. Audit the governing multisig signers and timelock, and track NIST FIPS 204 (ML-DSA) migration readiness for those signers.";
+    } else if (isImmutable) {
+      riskLevel = "low";
+      riskReasons.push(
+        "Program is immutable (upgrade authority revoked or native/non-upgradeable loader)",
+      );
+      pqcNote =
+        "Program bytecode cannot be modified on-chain, eliminating upgrade-authority key compromise. Residual quantum risk is limited to user/admin Ed25519 signers enforced inside program instructions.";
+    } else {
+      riskLevel = "medium";
+      riskReasons.push(
+        "Upgradeable loader detected, but ProgramData authority could not be resolved",
+      );
+      pqcNote =
+        "Verify the BPF ProgramData account directly on an archival or dedicated RPC endpoint.";
+    }
+
+    if (!known) {
+      riskReasons.push("Custom / unverified program ID not in Qubnet registry");
+      if (riskLevel === "low") riskLevel = "medium";
+    }
+
+    return {
+      programId: pid,
+      label,
+      category,
+      exists: true,
+      executable: true,
+      owner: acct.owner,
+      lamports: acct.lamports,
+      programDataAddress: pdAddr,
+      lastDeploySlot,
+      isUpgradeable,
+      isImmutable,
+      upgradeAuthority,
+      upgradeAuthorityOnCurve,
+      riskLevel,
+      riskReasons,
+      pqcNote,
+    };
+  });
+
+  return {
+    scannedAt: new Date().toISOString(),
+    network: req.network,
+    rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
+    programs,
   };
 }

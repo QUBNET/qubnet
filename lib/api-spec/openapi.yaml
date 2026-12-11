@@ -84,6 +84,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /scan/programs:
+    post:
+      operationId: inspectPrograms
+      tags: [scan]
+      summary: Inspect one or more Solana programs live on-chain
+      description: Reads live Solana RPC account and BPF Upgradeable Loader ProgramData state for the requested program IDs, evaluating upgradeability, upgrade authority Ed25519 exposure, and PQC risk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramInspectRequest"
+      responses:
+        "200":
+          description: Live on-chain program security profiles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramInspectResponse"
+        "400":
+          description: Invalid program IDs or request parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream Solana RPC error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /pqc/standards:
     get:
       operationId: getPqcStandards
@@ -188,6 +219,105 @@ components:
           type: boolean
       required:
         - address
+
+    ProgramInspectRequest:
+      type: object
+      properties:
+        programIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 25
+        network:
+          $ref: "#/components/schemas/SolanaNetwork"
+        rpcUrl:
+          type: string
+      required:
+        - programIds
+        - network
+
+    ProgramSecurityProfile:
+      type: object
+      properties:
+        programId:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+          enum:
+            - system
+            - token
+            - defi
+            - governance
+            - compute
+            - custom
+            - unknown
+        exists:
+          type: boolean
+        executable:
+          type: boolean
+        owner:
+          type: [string, "null"]
+        lamports:
+          type: number
+        programDataAddress:
+          type: [string, "null"]
+        lastDeploySlot:
+          type: [integer, "null"]
+        isUpgradeable:
+          type: [boolean, "null"]
+        isImmutable:
+          type: [boolean, "null"]
+        upgradeAuthority:
+          type: [string, "null"]
+        upgradeAuthorityOnCurve:
+          type: [boolean, "null"]
+        riskLevel:
+          $ref: "#/components/schemas/RiskLevel"
+        riskReasons:
+          type: array
+          items:
+            type: string
+        pqcNote:
+          type: string
+      required:
+        - programId
+        - label
+        - category
+        - exists
+        - executable
+        - owner
+        - lamports
+        - programDataAddress
+        - lastDeploySlot
+        - isUpgradeable
+        - isImmutable
+        - upgradeAuthority
+        - upgradeAuthorityOnCurve
+        - riskLevel
+        - riskReasons
+        - pqcNote
+
+    ProgramInspectResponse:
+      type: object
+      properties:
+        scannedAt:
+          type: string
+        network:
+          type: string
+        rpcEndpoint:
+          type: string
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramSecurityProfile"
+      required:
+        - scannedAt
+        - network
+        - rpcEndpoint
+        - programs
 
     WalletProfile:
       type: object
