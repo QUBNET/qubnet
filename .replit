@@ -1,8 +1,20 @@
-modules = ["python-base-3.13"]
+modules = ["nodejs-24", "python-base-3.13", "rust-stable"]
 
-[nix]
-channel = "stable-25_05"
-packages = ["catch2", "fmt", "muparserx", "nlohmann_json", "spdlog"]
+[deployment]
+router = "application"
+deploymentTarget = "autoscale"
+
+[deployment.postBuild]
+args = ["pnpm", "store", "prune"]
+env = { "CI" = "true" }
+
+[agent]
+stack = "PNPM_WORKSPACE"
+expertMode = true
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 20000
 
 [workflows]
 runButton = "Project"
@@ -26,3 +38,7 @@ args = "python -m qubnet scan samples/accounts.json"
 
 [workflows.workflow.metadata]
 outputType = "console"
+
+[nix]
+channel = "stable-25_05"
+packages = ["catch2", "fmt", "muparserx", "nlohmann_json", "spdlog"]

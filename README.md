@@ -56,6 +56,12 @@ pip install qiskit qiskit-aer base58
 pip install qiskit-ibm-runtime
 ```
 
+## Separate web workspace
+
+The React/Vite web app lives in `artifacts/qubnet-web/` and has its own
+artifact-managed preview workflow. It is independent of the Python CLI sample
+scan workflow; this scaffold does not connect a wallet or manage assets.
+
 ## Commands
 
 ```bash

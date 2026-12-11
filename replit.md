@@ -1,24 +1,34 @@
-# Running Qubnet on Replit
+# Qubnet
 
-This project is a Python command-line toolkit. The Replit console workflow runs
-an offline Solana account scan using the sample data:
+Qubnet is a read-only Python toolkit for classifying quantum exposure in Solana, Bitcoin, and Ethereum accounts. The original Python CLI and Rust program remain separate from the new React/Vite web artifact.
 
-```bash
-python -m qubnet scan samples/accounts.json
-```
+## Run & Operate
 
-Other commands from the workspace root:
+- `python -m qubnet scan samples/accounts.json` — run the offline Solana sample scan
+- `python -m pytest tests/ -q` — run the Python tests
+- `pnpm run typecheck` — check the JavaScript workspace
+- The `Qubnet sample scan` workflow runs the CLI sample scan.
+- The `artifacts/qubnet-web: web` workflow serves the separate web artifact.
 
-```bash
-python -m qubnet scan samples/btc.json --chain btc
-python -m qubnet scan samples/eth.json --chain eth
-python -m qubnet estimate
-python -m qubnet estimate --fleet
-python -m qubnet shor
-python -m qubnet hybrid-demo
-python -m pytest tests/ -q
-```
+## Where things live
 
-The IBM Quantum option (`python -m qubnet shor --ibm`) requires a separately
-configured IBM Quantum account and is not needed for the local simulator or
-offline sample scans.
+- `qubnet/` — Python CLI and chain classification modules
+- `samples/` and `tests/` — sample scan inputs and Python tests
+- `program/` and `client/` — Rust Solana program and its Python instruction client
+- `artifacts/qubnet-web/` — independent React/Vite web app scaffold
+- `artifacts/`, `lib/`, and `scripts/` — pnpm workspace and shared scaffold
+
+## Architecture decisions
+
+- The Python CLI and Rust program are preserved in their original languages.
+- The web app is a separate workspace artifact; it does not replace or launch the CLI.
+- This migration adds no wallet connection, vault behavior, asset movement, or backend integration.
+
+## Product
+
+The CLI demonstrates read-only quantum-exposure classification and sample scans. The web artifact is reserved for separate wallet-client work.
+
+## Gotchas
+
+- Keep the Python sample-scan workflow available when changing the workspace run button.
+- Use the artifact-managed web workflow to preview the React/Vite app.

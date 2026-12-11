@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Qubnet Web"
+description = "A separate React and Vite web app for Qubnet. This starter provides an independent preview and development workflow for future wallet-client work; it does not connect wallets or manage assets."
+version = "1.0.0"
+id = "artifacts/qubnet-web"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25198
+
+[services.development]
+run = "pnpm --filter @workspace/qubnet-web run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/qubnet-web", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/qubnet-web/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25198"
+BASE_PATH = "/"
