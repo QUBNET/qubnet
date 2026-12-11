@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers } from "lucide-react";
+import { Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
 import { exportJson, exportMarkdown } from "@/lib/export";
@@ -11,7 +11,8 @@ const NAV = [
   { href: "/programs", label: "Programs & CPI", code: "02", icon: Boxes },
   { href: "/accounts", label: "Holdings & Accounts", code: "03", icon: Wallet },
   { href: "/transactions", label: "Tx Inspector", code: "04", icon: Layers },
-  { href: "/standards", label: "PQC Standards", code: "05", icon: FileBadge },
+  { href: "/ascii", label: "ASCII Studio", code: "05", icon: Terminal },
+  { href: "/standards", label: "PQC Standards", code: "06", icon: FileBadge },
 ];
 
 function Mark() {

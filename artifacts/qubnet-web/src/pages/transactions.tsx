@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { Search, ShieldAlert, Terminal, Lock, Unlock, HelpCircle, CheckCircle2, XCircle, Layers } from "lucide-react";
 import {
   useAnalyzeTransaction,
@@ -196,6 +197,15 @@ export default function Transactions() {
               <div className="mt-3 pt-2 border-t border-border">
                 <div className="font-mono text-[10px] uppercase text-muted-foreground mb-1">Signature</div>
                 <Addr value={result.signature} n={10} />
+                <div className="mt-2">
+                  <Link
+                    href={`/ascii?sig=${encodeURIComponent(result.signature)}&network=${encodeURIComponent(result.network)}`}
+                    data-testid="link-open-ascii-studio"
+                    className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-primary hover:underline"
+                  >
+                    <Terminal className="h-3 w-3" /> Open in ASCII Studio →
+                  </Link>
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
