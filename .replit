@@ -1,0 +1,28 @@
+modules = ["python-base-3.13"]
+
+[nix]
+channel = "stable-25_05"
+packages = ["catch2", "fmt", "muparserx", "nlohmann_json", "spdlog"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Qubnet sample scan"
+
+[[workflows.workflow]]
+name = "Qubnet sample scan"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python -m qubnet scan samples/accounts.json"
+
+[workflows.workflow.metadata]
+outputType = "console"
