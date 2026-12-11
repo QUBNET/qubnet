@@ -1,0 +1,15 @@
+[package]
+name = "qubnet-hybrid"
+version = "0.1.0"
+edition = "2021"
+description = "Qubnet hybrid post-quantum account program for Solana"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+solana-program = "1.18"
+
+[dev-dependencies]
+solana-program-test = "1.18"
+solana-sdk = "1.18"

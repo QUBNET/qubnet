@@ -1,0 +1,7 @@
+[
+  {"address": "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr", "balance_sats": 150000, "has_spent": false},
+  {"address": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4", "balance_sats": 2500000, "has_spent": false},
+  {"address": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "balance_sats": 90000000, "has_spent": true},
+  {"address": "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy", "balance_sats": 0, "has_spent": true},
+  {"address": "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3", "balance_sats": 700000, "has_spent": false}
+]

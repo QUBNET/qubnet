@@ -1,0 +1,141 @@
+# Qubnet
+
+A SHRINCSnet-style quantum-exposure toolkit for Solana, Bitcoin and Ethereum.
+(`qubnet` is the Python package; Qubnet is the project.) It borrows SHRINCSnet's
+theme — a test network for post-quantum signatures, with a hybrid account that
+carries a quantum-safe leaf and a breakable elliptic-curve leaf — and applies it
+to Solana.
+
+**It is read-only and defensive.** It classifies how exposed Solana accounts are
+to a *future* quantum attacker, demonstrates the threat on a quantum simulator
+(or IBM hardware), and shows the hash-based fix. **It never recovers a private
+key, forges a signature, or moves funds, and it cannot.** No quantum computer
+today can break ed25519; the quantum parts here are a mechanism demo and a
+resource estimate, not an attack.
+
+## The core finding
+
+On Solana, an address *is* its ed25519 public key. There is no public-key hashing
+the way Bitcoin hides a key behind an address until the coins are spent. So every
+funded ordinary account has its public key on-chain from the first moment —
+permanently harvestable by a "harvest now, decrypt later" attacker. That is the
+exposure a post-quantum migration has to close. Program Derived Addresses (PDAs)
+are off the curve and have no private key, so they are not key-breakable.
+
+## Three chains, three exposure rules
+
+| Chain | Curve | When the public key becomes public | Scanner input |
+| --- | --- | --- | --- |
+| Solana | ed25519 | Always: the address is the key | address, lamports |
+| Bitcoin | secp256k1 | Taproot (bc1p) and P2PK: always. Other types: at first spend | address, balance, has it spent |
+| Ethereum | secp256k1 | At the account's first sent transaction | address, balance, nonce, is it a contract |
+
+Exposure classes for Bitcoin and Ethereum:
+
+- `EXPOSED_AT_REST`: the key is public and funds are there. Harvestable now.
+- `HASHED_ON_SPEND_RISK`: the key is hidden behind a hash, but shows in the
+  mempool when the owner spends. This is the on-spend window.
+- `NO_KEY`: an Ethereum contract. Scan its owner or admin keys instead.
+- `EXPOSED_EMPTY` / `HASHED_EMPTY`: nothing at stake now.
+
+## The networked-attack paper
+
+Khattar, Zalcman, Ekera, Babbush and Gidney (arXiv:2612.13694, December 2026)
+estimate that 13 quantum-networked or 37 classically-networked machines could
+recover a secp256k1 key in about 21 seconds, lifting on-spend attack success on
+Bitcoin from about 61% to about 96% and extending it to Ethereum. Those are the
+paper's own estimates on assumed hardware, for secp256k1 only; it gives no
+ed25519 (Solana) numbers. `python -m qubnet estimate --fleet` prints them. The
+design consequence: a tripwire cannot be reactive. Migrate, or pre-arm it, early.
+
+## Install
+
+```bash
+pip install qiskit qiskit-aer base58
+# for the --ibm path only:
+pip install qiskit-ibm-runtime
+```
+
+## Commands
+
+```bash
+# Classify accounts by quantum exposure (offline, from a JSON file)
+python -m qubnet scan samples/accounts.json
+
+# Bitcoin and Ethereum (sample balances are illustrative, not real)
+python -m qubnet scan samples/btc.json --chain btc
+python -m qubnet scan samples/eth.json --chain eth
+
+# Shor resource estimate for ed25519 — how far off a real break is
+python -m qubnet estimate
+
+# Networked-attack latency per arXiv:2612.13694 (secp256k1)
+python -m qubnet estimate --fleet
+
+# A genuine but tiny Shor run (factors 15) on the Aer simulator
+python -m qubnet shor
+
+# The same tiny circuit on real IBM hardware (needs your account, see below)
+python -m qubnet shor --ibm
+
+# Hybrid account: PQ leaf + ECC leaf + one-way tripwire
+python -m qubnet hybrid-demo
+```
+
+Each chain also has a live lookup that reads public data: `fetch_account`
+(Solana RPC), `fetch_btc` (Esplora API) and `fetch_eth` (an Ethereum JSON-RPC
+URL you supply). Run it on your own machine;
+this repo's sample file lets you test the classifier with no network.
+
+## Modules
+
+| File | What it is |
+| --- | --- |
+| `curve.py` | ed25519 point decompression: on-curve (has a key) vs off-curve (PDA) |
+| `scan.py` | the read-only Solana exposure classifier and summary |
+| `btc.py` | Bitcoin: address-type decoding (base58, bech32, bech32m) and exposure rules |
+| `eth.py` | Ethereum: EIP-55 validation, EOA vs contract, exposure rules |
+| `keccak.py` | pure-Python Keccak-256 for Ethereum checksums |
+| `quantum.py` | Shor resource estimate, networked-fleet estimate, tiny Shor demo (Aer or IBM) |
+| `pqsig.py` | a minimal WOTS+/XMSS hash-based signature — the safe leaf |
+| `hybrid.py` | a SHRINCSnet-style hybrid account with a tripwire |
+| `cli.py` | the command line |
+| `program/` | the Solana hybrid-account program (Rust) + build/test notes |
+| `client/qubnet_client.py` | builds the program's instruction data from a PQ signature |
+
+## The safe leaf and lean.directory
+
+`pqsig.py` is a short, readable XMSS for teaching. For production, use
+[lean.directory](https://lean.directory)'s **leanSig** — a Rust XMSS library built
+for Ethereum's post-quantum consensus and tested across client teams — or an
+RFC 8391 / NIST SP 800-208 XMSS/LMS library. Hash-based keys are **stateful**:
+each one-time leaf signs exactly once, and reuse is catastrophic. This toolkit
+tracks the index and refuses to sign past it; a real deployment must manage that
+state carefully.
+
+## Running on IBM Quantum
+
+`shor --ibm` runs the same tiny circuit on real hardware at
+<https://quantum.cloud.ibm.com/>. You supply your own account; the tool never
+sees or stores credentials.
+
+```python
+from qiskit_ibm_runtime import QiskitRuntimeService
+QiskitRuntimeService.save_account(channel="ibm_quantum", token="YOUR_TOKEN")
+```
+
+Then `python -m qubnet shor --ibm`. On real hardware, noise usually smears the
+result, which is itself the lesson: today's machines cannot even cleanly factor
+15, let alone touch a 255-bit key.
+
+## Tests
+
+```bash
+python -m pytest tests/ -q
+```
+
+## What this is not
+
+- Not a key-recovery tool. It reads public data and classifies it.
+- Not a trading system.
+- Not audited. The signature code is a teaching implementation.
