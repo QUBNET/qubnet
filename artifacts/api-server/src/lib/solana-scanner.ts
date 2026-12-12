@@ -1605,6 +1605,7 @@ interface RawParsedFullTx {
       instructions: Array<{
         programId?: string;
         parsed?: { type?: string } | string;
+        data?: string;
         stackHeight?: number | null;
       }>;
     }>;
@@ -1628,6 +1629,7 @@ interface RawParsedFullTx {
       instructions: Array<{
         programId?: string;
         parsed?: { type?: string } | string;
+        data?: string;
       }>;
     };
   };
@@ -1878,7 +1880,32 @@ export async function analyzeTransactionLive(
     deltaUiAmount: Number((t.postUiAmount - t.preUiAmount).toFixed(t.decimals)),
   }));
 
-  // Instructions & CPI trace
+  // Instructions & CPI trace + SPL Memo v1/v2 UTF-8 extraction
+  const MEMO_PROGRAMS = new Set([
+    "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+    "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo",
+  ]);
+  const memos: string[] = [];
+  const tryCaptureMemo = (
+    pid: string,
+    parsed: { type?: string } | string | undefined,
+    data: string | undefined,
+  ) => {
+    if (!MEMO_PROGRAMS.has(pid)) return;
+    if (typeof parsed === "string" && parsed.length > 0) {
+      memos.push(parsed);
+      return;
+    }
+    if (typeof data === "string" && data.length > 0) {
+      try {
+        const text = Buffer.from(decodeBase58(data)).toString("utf8");
+        if (text.length > 0) memos.push(text);
+      } catch {
+        // ignore non-base58 data
+      }
+    }
+  };
+
   const instructions: TxInstructionEntry[] = [];
   const touchedProgramIds = new Set<string>();
   const innerByParent = new Map<
@@ -1886,6 +1913,7 @@ export async function analyzeTransactionLive(
     Array<{
       programId?: string;
       parsed?: { type?: string } | string;
+      data?: string;
       stackHeight?: number | null;
     }>
   >();
@@ -1898,6 +1926,7 @@ export async function analyzeTransactionLive(
     const ix = topIxs[i];
     const pid = ix.programId ?? "unknown";
     if (isValidSolanaAddress(pid)) touchedProgramIds.add(pid);
+    tryCaptureMemo(pid, ix.parsed, ix.data);
     const ixType = extractInstructionType(ix.parsed);
     const riskNote = HIGH_RISK_INSTRUCTIONS[ixType] ?? null;
     instructions.push({
@@ -1915,6 +1944,7 @@ export async function analyzeTransactionLive(
     for (const cpi of innerByParent.get(i) ?? []) {
       const cpiPid = cpi.programId ?? "unknown";
       if (isValidSolanaAddress(cpiPid)) touchedProgramIds.add(cpiPid);
+      tryCaptureMemo(cpiPid, cpi.parsed, cpi.data);
       const cpiType = extractInstructionType(cpi.parsed);
       const cpiRisk = HIGH_RISK_INSTRUCTIONS[cpiType] ?? null;
       instructions.push({
@@ -2222,5 +2252,6 @@ export async function analyzeTransactionLive(
     instructions,
     findings,
     logs: parsedTx.meta?.logMessages ?? [],
+    memos,
   };
 }

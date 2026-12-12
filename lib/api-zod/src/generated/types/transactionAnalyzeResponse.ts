@@ -38,4 +38,5 @@ export interface TransactionAnalyzeResponse {
   instructions: TxInstructionEntry[];
   findings: SecurityFinding[];
   logs: string[];
+  memos: string[];
 }

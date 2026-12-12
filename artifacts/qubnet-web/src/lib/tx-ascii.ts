@@ -1,7 +1,7 @@
 import type { TransactionAnalyzeResponse } from "@workspace/api-client-react";
 import { fmtNum, short } from "@/lib/format";
 
-export type AsciiMode = "fingerprint" | "packet" | "flow";
+export type AsciiMode = "fingerprint" | "packet" | "flow" | "memo";
 export type AsciiCharset = "blueprint" | "blocks" | "minimal";
 
 const BASE58_ALPHABET =
@@ -298,6 +298,58 @@ export function renderFlowTreeAscii(tx: TransactionAnalyzeResponse): string {
   return lines.join("\n");
 }
 
+/**
+ * Mode 4: On-Chain SPL Memo v1/v2 UTF-8 & Embedded ASCII Art Decoder.
+ * Renders multi-line SPL Memo payloads verbatim inside a crisp pure-ASCII frame.
+ */
+export function renderMemoAscii(tx: TransactionAnalyzeResponse): string {
+  const memos = tx.memos ?? [];
+  const maxMemoLine = memos.reduce((max, m) => {
+    for (const line of m.replace(/\r\n/g, "\n").split("\n")) {
+      if (line.length > max) max = line.length;
+    }
+    return max;
+  }, 0);
+  const innerW = Math.min(96, Math.max(64, maxMemoLine + 4));
+
+  const lines: string[] = [
+    `+${padCenter(`ON-CHAIN SPL MEMO / EMBEDDED ASCII | SLOT ${tx.slot.toLocaleString()}`, innerW)}+`,
+    `| ${padRight(`SIG: ${tx.signature.slice(0, Math.min(48, innerW - 10))}...`, innerW - 2)} |`,
+    `| ${padRight(`VER: v${tx.version}   MEMOS FOUND: ${memos.length}   STATUS: ${tx.status.toUpperCase()}`, innerW - 2)} |`,
+  ];
+
+  if (memos.length === 0) {
+    lines.push(`+${"-".repeat(innerW)}+`);
+    lines.push(`| ${padRight("No SPL Memo v1/v2 UTF-8 payload found in this transaction.", innerW - 2)} |`);
+    lines.push(`| ${padRight("", innerW - 2)} |`);
+    lines.push(`| ${padRight("To embed ASCII art (e.g., an ASCII cat) on-chain on Solana,", innerW - 2)} |`);
+    lines.push(`| ${padRight("invoke SPL Memo v2 (MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr)", innerW - 2)} |`);
+    lines.push(`| ${padRight("with UTF-8 instruction data (~566 B legacy / ~3,500+ B in v1).", innerW - 2)} |`);
+  } else {
+    for (let idx = 0; idx < memos.length; idx++) {
+      const m = memos[idx].replace(/\r\n/g, "\n");
+      const byteLen = new TextEncoder().encode(m).length;
+      lines.push(
+        `+${padCenter(`MEMO #${idx + 1} (${byteLen} UTF-8 BYTES)`, innerW)}+`,
+      );
+      for (const rawLine of m.split("\n")) {
+        // Strip non-printable control chars (keep spaces & printable UTF-8)
+        const clean = rawLine.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
+        if (clean.length <= innerW - 2) {
+          lines.push(`| ${padRight(clean, innerW - 2)} |`);
+        } else {
+          for (let pos = 0; pos < clean.length; pos += innerW - 2) {
+            lines.push(`| ${padRight(clean.slice(pos, pos + innerW - 2), innerW - 2)} |`);
+          }
+        }
+      }
+    }
+  }
+
+  lines.push(`+${padCenter("QUBNET | READ-ONLY SPL MEMO DECODER", innerW)}+`);
+  return lines.join("\n");
+}
+
 export function renderTxAscii(
   tx: TransactionAnalyzeResponse,
   mode: AsciiMode,
@@ -305,6 +357,7 @@ export function renderTxAscii(
 ): string {
   if (mode === "packet") return renderPacketMapAscii(tx, charset);
   if (mode === "flow") return renderFlowTreeAscii(tx);
+  if (mode === "memo") return renderMemoAscii(tx);
   return renderFingerprintAscii(tx, charset);
 }
 

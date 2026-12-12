@@ -581,6 +581,10 @@ components:
           type: array
           items:
             type: string
+        memos:
+          type: array
+          items:
+            type: string
       required:
         - scannedAt
         - network
@@ -602,6 +606,7 @@ components:
         - instructions
         - findings
         - logs
+        - memos
 
     WalletProfile:
       type: object

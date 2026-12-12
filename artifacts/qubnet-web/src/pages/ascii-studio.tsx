@@ -36,6 +36,11 @@ const MODES: Array<{ id: AsciiMode; label: string; desc: string }> = [
     label: "CPI & Balance Flow Tree",
     desc: "Box-drawing diagram of SOL/token diffs and nested program CPI calls.",
   },
+  {
+    id: "memo",
+    label: "On-Chain Memo / ASCII",
+    desc: "Decodes embedded SPL Memo v1/v2 UTF-8 text or multi-line ASCII art verbatim.",
+  },
 ];
 
 const CHARSETS: Array<{ id: AsciiCharset; label: string }> = [
@@ -255,7 +260,7 @@ export default function AsciiStudio() {
           )}
         >
           {/* Mode & Charset Controls */}
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -272,7 +277,12 @@ export default function AsciiStudio() {
                   <span className="font-display font-semibold uppercase tracking-wide text-[13px]">
                     {m.label}
                   </span>
-                  {mode === m.id && <Tag tone="primary">active</Tag>}
+                  <div className="flex items-center gap-1">
+                    {m.id === "memo" && result.memos.length > 0 && (
+                      <Tag tone="accent">{result.memos.length} memo{result.memos.length === 1 ? "" : "s"}</Tag>
+                    )}
+                    {mode === m.id && <Tag tone="primary">active</Tag>}
+                  </div>
                 </div>
                 <p className="text-[11.5px] text-muted-foreground mt-1 leading-snug">
                   {m.desc}
@@ -288,7 +298,7 @@ export default function AsciiStudio() {
             testId="panel-ascii-output"
             right={
               <div className="flex flex-wrap items-center gap-1.5">
-                {mode !== "flow" && (
+                {mode !== "flow" && mode !== "memo" && (
                   <div className="inline-flex rounded-sm border border-border overflow-hidden mr-1">
                     {CHARSETS.map((c) => (
                       <button

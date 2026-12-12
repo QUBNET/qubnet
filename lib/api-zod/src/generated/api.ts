@@ -380,7 +380,8 @@ export const AnalyzeTransactionResponse = zod.object({
   "standardRef": zod.string().nullable(),
   "recommendation": zod.string()
 })),
-  "logs": zod.array(zod.string())
+  "logs": zod.array(zod.string()),
+  "memos": zod.array(zod.string())
 })
 
 
