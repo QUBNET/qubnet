@@ -11,6 +11,7 @@ import type { ProgramInteraction } from './programInteraction';
 import type { ScanCoverage } from './scanCoverage';
 import type { ScanSummary } from './scanSummary';
 import type { SecurityFinding } from './securityFinding';
+import type { SquadsPolicy } from './squadsPolicy';
 import type { TokenHolding } from './tokenHolding';
 import type { TouchedAccount } from './touchedAccount';
 import type { TransactionSummary } from './transactionSummary';
@@ -18,6 +19,7 @@ import type { WalletProfile } from './walletProfile';
 import type { WalletScanResponseMode } from './walletScanResponseMode';
 
 export interface WalletScanResponse {
+  squads?: SquadsPolicy;
   mode: WalletScanResponseMode;
   scannedAt: string;
   network: string;

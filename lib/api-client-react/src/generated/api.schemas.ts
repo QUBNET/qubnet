@@ -508,6 +508,52 @@ export interface PqcAssessment {
   aiThreatNote: string;
 }
 
+export interface SquadsInput {
+  /**
+     * @minLength 32
+     * @maxLength 44
+     */
+  address: string;
+  network: SolanaNetwork;
+  rpcUrl?: string;
+  /**
+     * @minLength 32
+     * @maxLength 44
+     */
+  authority: string;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  index: number;
+}
+
+export type SquadsMemberFamily = typeof SquadsMemberFamily[keyof typeof SquadsMemberFamily];
+
+
+export const SquadsMemberFamily = {
+  classical: 'classical',
+  lattice: 'lattice',
+  hash: 'hash',
+  unknown: 'unknown',
+} as const;
+
+export interface SquadsMember {
+  address: string;
+  permissions: number;
+  scheme: string;
+  family: SquadsMemberFamily;
+}
+
+export interface SquadsPolicy {
+  address: string;
+  threshold: number;
+  timeLock: number;
+  controlled: boolean;
+  partial: boolean;
+  members: SquadsMember[];
+}
+
 export type WalletScanResponseMode = typeof WalletScanResponseMode[keyof typeof WalletScanResponseMode];
 
 
@@ -516,6 +562,7 @@ export const WalletScanResponseMode = {
 } as const;
 
 export interface WalletScanResponse {
+  squads?: SquadsPolicy;
   mode: WalletScanResponseMode;
   scannedAt: string;
   network: string;

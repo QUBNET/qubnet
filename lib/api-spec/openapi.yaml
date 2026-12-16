@@ -28,6 +28,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /scan/squads:
+    post:
+      operationId: readSquads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SquadsInput' }
+      responses:
+        '200':
+          description: Squads v4 voting policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SquadsPolicy' }
+        '400': { description: Invalid multisig or vault link }
+        '502': { description: RPC unavailable }
   /scan/wallet:
     post:
       operationId: scanWallet
@@ -1104,9 +1120,39 @@ components:
         - solanaRoadmap
         - aiThreatNote
 
+    SquadsInput:
+      type: object
+      required: [address, network, authority, index]
+      properties:
+        address: { type: string, minLength: 32, maxLength: 44 }
+        network: { $ref: '#/components/schemas/SolanaNetwork' }
+        rpcUrl: { type: string }
+        authority: { type: string, minLength: 32, maxLength: 44 }
+        index: { type: integer, minimum: 0, maximum: 255 }
+    SquadsMember:
+      type: object
+      required: [address, permissions, scheme, family]
+      properties:
+        address: { type: string }
+        permissions: { type: integer }
+        scheme: { type: string }
+        family: { type: string, enum: [classical, lattice, hash, unknown] }
+    SquadsPolicy:
+      type: object
+      required: [address, threshold, timeLock, controlled, members, partial]
+      properties:
+        address: { type: string }
+        threshold: { type: integer }
+        timeLock: { type: integer }
+        controlled: { type: boolean }
+        partial: { type: boolean }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/SquadsMember' }
     WalletScanResponse:
       type: object
       properties:
+        squads: { $ref: '#/components/schemas/SquadsPolicy' }
         mode:
           type: string
           enum:

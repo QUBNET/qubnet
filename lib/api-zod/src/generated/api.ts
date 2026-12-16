@@ -17,6 +17,40 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+export const readSquadsBodyAddressMin = 32;
+export const readSquadsBodyAddressMax = 44;
+
+export const readSquadsBodyAuthorityMin = 32;
+export const readSquadsBodyAuthorityMax = 44;
+
+export const readSquadsBodyIndexMin = 0;
+export const readSquadsBodyIndexMax = 255;
+
+
+
+export const ReadSquadsBody = zod.object({
+  "address": zod.string().min(readSquadsBodyAddressMin).max(readSquadsBodyAddressMax),
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "rpcUrl": zod.string().optional(),
+  "authority": zod.string().min(readSquadsBodyAuthorityMin).max(readSquadsBodyAuthorityMax),
+  "index": zod.int().min(readSquadsBodyIndexMin).max(readSquadsBodyIndexMax)
+})
+
+export const ReadSquadsResponse = zod.object({
+  "address": zod.string(),
+  "threshold": zod.int(),
+  "timeLock": zod.int(),
+  "controlled": zod.boolean(),
+  "partial": zod.boolean(),
+  "members": zod.array(zod.object({
+  "address": zod.string(),
+  "permissions": zod.int(),
+  "scheme": zod.string(),
+  "family": zod.enum(['classical', 'lattice', 'hash', 'unknown'])
+}))
+})
+
+
 /**
  * Scans a public Solana address via RPC without signing or submitting transactions, analyzing holdings, transaction history, CPI programs, security gaps, and PQC conformance.
  * @summary Run a read-only Solana wallet and connected-program security scan
@@ -38,6 +72,19 @@ export const ScanWalletBody = zod.object({
 })
 
 export const ScanWalletResponse = zod.object({
+  "squads": zod.object({
+  "address": zod.string(),
+  "threshold": zod.int(),
+  "timeLock": zod.int(),
+  "controlled": zod.boolean(),
+  "partial": zod.boolean(),
+  "members": zod.array(zod.object({
+  "address": zod.string(),
+  "permissions": zod.int(),
+  "scheme": zod.string(),
+  "family": zod.enum(['classical', 'lattice', 'hash', 'unknown'])
+}))
+}).optional(),
   "mode": zod.enum(['live']),
   "scannedAt": zod.string(),
   "network": zod.string(),

@@ -31,6 +31,8 @@ import type {
   PqcAssessment,
   ProgramInspectRequest,
   ProgramInspectResponse,
+  SquadsInput,
+  SquadsPolicy,
   TransactionAnalyzeRequest,
   TransactionAnalyzeResponse,
   WalletProfile,
@@ -198,6 +200,74 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getReadSquadsUrl = () => {
+
+
+
+
+  return `/api/scan/squads`
+}
+
+export const readSquads = async (squadsInput: SquadsInput, options?: Parameters<typeof customFetch>[1]): Promise<SquadsPolicy> => {
+
+  return customFetch<SquadsPolicy>(getReadSquadsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(squadsInput)
+  }
+);}
+
+
+
+
+
+export const getReadSquadsMutationKey = () => ['readSquads'] as const;
+
+export const getReadSquadsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSquads>>, TError,ReadSquadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readSquads>>, TError,ReadSquadsMutationVariables, TContext> => {
+
+const mutationKey = getReadSquadsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readSquads>>, ReadSquadsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  readSquads(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadSquadsMutationResult = NonNullable<Awaited<ReturnType<typeof readSquads>>>
+    export type ReadSquadsMutationBody = BodyType<SquadsInput>
+    export type ReadSquadsMutationError = ErrorType<void>
+    export type ReadSquadsMutationVariables = {data: BodyType<SquadsInput>}
+
+    export const useReadSquads = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSquads>>, TError,ReadSquadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readSquads>>,
+        TError,
+        ReadSquadsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadSquadsMutationOptions(options), queryClient);
+    }
 
 export const getScanWalletUrl = () => {
 
