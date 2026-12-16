@@ -13,8 +13,9 @@ Qubnet is a read-only Python toolkit for classifying quantum exposure in Solana,
 ## Where things live
 
 - `qubnet/` — Python CLI and chain classification modules
+- `sdk/python/` and `sdk/rust/` — standalone FIPS 204 (ML-DSA-44/65) transaction signing SDKs for Solana v1 authorization and draft SIMD-0759 v2 transactions
 - `samples/` and `tests/` — sample scan inputs and Python tests
-- `program/` and `client/` — Rust Solana program and its Python instruction client
+- `program/` and `client/` — Rust Solana program (including Tags 4–5 ML-DSA-44 verification) and its Python instruction client
 - `artifacts/qubnet-web/` — independent React/Vite web app scaffold
 - `artifacts/`, `lib/`, and `scripts/` — pnpm workspace and shared scaffold
 

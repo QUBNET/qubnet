@@ -22,6 +22,8 @@
 //! verify is SHA-256-heavy; budget compute units (see client notes). For
 //! production, replace the hand-rolled XMSS with lean.directory's leanSig.
 
+use fips204::ml_dsa_44;
+use fips204::traits::{SerDes, Verifier};
 use solana_program::{
     account_info::{next_account_info, AccountInfo},
     entrypoint,
@@ -32,6 +34,14 @@ use solana_program::{
     pubkey::Pubkey,
     sysvar::instructions::{load_instruction_at_checked, ID as INSTRUCTIONS_ID},
 };
+
+// ---- FIPS 204 ML-DSA-44 program-authorization constants (Tags 4 & 5) ----
+pub const MLDSA44_PK_LEN: usize = ml_dsa_44::PK_LEN; // 1312
+pub const MLDSA44_SIG_LEN: usize = ml_dsa_44::SIG_LEN; // 2420
+pub const MLDSA44_AUTH_DOMAIN: &[u8] = b"qubnet-solana-v1-mldsa44-auth-v1";
+pub const MLDSA44_STATE_LEN: usize = 12 + MLDSA44_PK_LEN; // 1324 bytes
+pub const MLDSA44_REGISTER_DATA_LEN: usize = MLDSA44_PK_LEN + 1; // 1313 bytes (after tag)
+pub const MLDSA44_AUTHORIZE_FIXED_LEN: usize = 8 + MLDSA44_SIG_LEN + 2; // 2430 bytes (after tag)
 
 // ---- WOTS+/XMSS parameters, matching qubnet/pqsig.py ----
 const W: usize = 16;
@@ -96,7 +106,7 @@ impl State {
 }
 
 pub fn process_instruction(
-    _program_id: &Pubkey,
+    program_id: &Pubkey,
     accounts: &[AccountInfo],
     data: &[u8],
 ) -> ProgramResult {
@@ -106,6 +116,8 @@ pub fn process_instruction(
         1 => authorize_ecc(accounts, rest),
         2 => authorize_pq(accounts, rest),
         3 => trip(accounts, rest),
+        4 => register_mldsa44(accounts, rest),
+        5 => authorize_mldsa44(program_id, accounts, rest),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }
@@ -375,4 +387,217 @@ fn verify_ed25519(
         return Err(ProgramError::InvalidArgument);
     }
     Ok(())
+}
+
+// ---- FIPS 204 ML-DSA-44 program-level authorization (Tags 4 & 5) ----
+
+/// On-chain state for a registered ML-DSA-44 public key authority account.
+/// Layout (1,324 bytes), little-endian:
+///   [0]        is_initialized (u8)
+///   [1]        bump           (u8)
+///   [2..4]     _pad           (2)
+///   [4..12]    counter        (u64)  monotonic replay guard
+///   [12..1324] public_key     (1312) FIPS 204 ML-DSA-44 public key
+pub struct MlDsa44State {
+    pub is_initialized: bool,
+    pub bump: u8,
+    pub counter: u64,
+    pub public_key: [u8; MLDSA44_PK_LEN],
+}
+
+impl MlDsa44State {
+    pub fn unpack(data: &[u8]) -> Result<Self, ProgramError> {
+        if data.len() < MLDSA44_STATE_LEN {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        let mut counter = [0u8; 8];
+        counter.copy_from_slice(&data[4..12]);
+        let mut pk = [0u8; MLDSA44_PK_LEN];
+        pk.copy_from_slice(&data[12..12 + MLDSA44_PK_LEN]);
+        Ok(Self {
+            is_initialized: data[0] != 0,
+            bump: data[1],
+            counter: u64::from_le_bytes(counter),
+            public_key: pk,
+        })
+    }
+
+    pub fn pack(&self, data: &mut [u8]) -> Result<(), ProgramError> {
+        if data.len() < MLDSA44_STATE_LEN {
+            return Err(ProgramError::AccountDataTooSmall);
+        }
+        data[0] = self.is_initialized as u8;
+        data[1] = self.bump;
+        data[2] = 0;
+        data[3] = 0;
+        data[4..12].copy_from_slice(&self.counter.to_le_bytes());
+        data[12..12 + MLDSA44_PK_LEN].copy_from_slice(&self.public_key);
+        Ok(())
+    }
+}
+
+/// Build the domain-separated signing message matching `qubnet_pqc::solana_v1`.
+pub fn build_mldsa44_signing_message(
+    program_id: &[u8; 32],
+    authority_account: &[u8; 32],
+    counter: u64,
+    intent: &[u8],
+) -> Vec<u8> {
+    let mut msg = Vec::with_capacity(MLDSA44_AUTH_DOMAIN.len() + 32 + 32 + 8 + 4 + intent.len());
+    msg.extend_from_slice(MLDSA44_AUTH_DOMAIN);
+    msg.extend_from_slice(program_id);
+    msg.extend_from_slice(authority_account);
+    msg.extend_from_slice(&counter.to_le_bytes());
+    msg.extend_from_slice(&(intent.len() as u32).to_le_bytes());
+    msg.extend_from_slice(intent);
+    msg
+}
+
+/// Parse Tag 5 body (bytes after tag):
+///   `counter[u64 LE] || signature[2420] || intent_len[u16 LE] || intent[intent_len]`
+pub fn parse_mldsa44_authorize(data: &[u8]) -> Result<(u64, [u8; MLDSA44_SIG_LEN], &[u8]), ProgramError> {
+    if data.len() < MLDSA44_AUTHORIZE_FIXED_LEN {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    let counter = u64::from_le_bytes(
+        data[0..8]
+            .try_into()
+            .map_err(|_| ProgramError::InvalidInstructionData)?,
+    );
+    let mut sig = [0u8; MLDSA44_SIG_LEN];
+    sig.copy_from_slice(&data[8..8 + MLDSA44_SIG_LEN]);
+    let intent_len = u16::from_le_bytes([
+        data[8 + MLDSA44_SIG_LEN],
+        data[8 + MLDSA44_SIG_LEN + 1],
+    ]) as usize;
+    let intent_off = MLDSA44_AUTHORIZE_FIXED_LEN;
+    if intent_off + intent_len != data.len() {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    Ok((counter, sig, &data[intent_off..]))
+}
+
+/// Verify a FIPS 204 ML-DSA-44 signature with strict empty context (`b""`).
+pub fn verify_mldsa44_signature(
+    public_key: &[u8; MLDSA44_PK_LEN],
+    message: &[u8],
+    signature: &[u8; MLDSA44_SIG_LEN],
+) -> bool {
+    let Ok(pk) = ml_dsa_44::PublicKey::try_from_bytes(*public_key) else {
+        return false;
+    };
+    pk.verify(message, signature, b"")
+}
+
+/// 4: RegisterMlDsa44 { public_key[1312], bump u8 }
+fn register_mldsa44(accounts: &[AccountInfo], data: &[u8]) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let authority_ai = next_account_info(iter)?;
+    if data.len() != MLDSA44_REGISTER_DATA_LEN {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    let mut acct_data = authority_ai.try_borrow_mut_data()?;
+    let existing = MlDsa44State::unpack(&acct_data)?;
+    if existing.is_initialized {
+        msg!("ML-DSA-44 authority account already initialized");
+        return Err(ProgramError::AccountAlreadyInitialized);
+    }
+    let mut pk = [0u8; MLDSA44_PK_LEN];
+    pk.copy_from_slice(&data[0..MLDSA44_PK_LEN]);
+    // Validate public key encoding before storing it on-chain.
+    ml_dsa_44::PublicKey::try_from_bytes(pk).map_err(|_| ProgramError::InvalidInstructionData)?;
+    let state = MlDsa44State {
+        is_initialized: true,
+        bump: data[MLDSA44_PK_LEN],
+        counter: 0,
+        public_key: pk,
+    };
+    state.pack(&mut acct_data)?;
+    msg!("ML-DSA-44 public key registered");
+    Ok(())
+}
+
+/// 5: AuthorizeMlDsa44 { counter u64, signature[2420], intent_len u16, intent... }
+fn authorize_mldsa44(
+    program_id: &Pubkey,
+    accounts: &[AccountInfo],
+    data: &[u8],
+) -> ProgramResult {
+    let iter = &mut accounts.iter();
+    let authority_ai = next_account_info(iter)?;
+    let mut acct_data = authority_ai.try_borrow_mut_data()?;
+    let mut state = MlDsa44State::unpack(&acct_data)?;
+    if !state.is_initialized {
+        return Err(ProgramError::UninitializedAccount);
+    }
+    let (counter, sig, intent) = parse_mldsa44_authorize(data)?;
+    if counter != state.counter {
+        msg!("ML-DSA-44 replay counter mismatch");
+        return Err(ProgramError::InvalidArgument);
+    }
+    let signing_msg = build_mldsa44_signing_message(
+        &program_id.to_bytes(),
+        &authority_ai.key.to_bytes(),
+        counter,
+        intent,
+    );
+    if !verify_mldsa44_signature(&state.public_key, &signing_msg, &sig) {
+        msg!("ML-DSA-44 signature verification failed");
+        return Err(ProgramError::InvalidArgument);
+    }
+    state.counter = state
+        .counter
+        .checked_add(1)
+        .ok_or(ProgramError::ArithmeticOverflow)?;
+    state.pack(&mut acct_data)?;
+    msg!("ML-DSA-44 action authorized");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fips204::traits::{KeyGen, Signer};
+
+    #[test]
+    fn mldsa44_state_pack_unpack_and_verify_roundtrip() {
+        let xi = [7u8; 32];
+        let (pk, sk) = ml_dsa_44::KG::keygen_from_seed(&xi);
+        let pk_bytes = pk.into_bytes();
+
+        let state = MlDsa44State {
+            is_initialized: true,
+            bump: 254,
+            counter: 3,
+            public_key: pk_bytes,
+        };
+        let mut buf = vec![0u8; MLDSA44_STATE_LEN];
+        state.pack(&mut buf).unwrap();
+        let unpacked = MlDsa44State::unpack(&buf).unwrap();
+        assert!(unpacked.is_initialized);
+        assert_eq!(unpacked.bump, 254);
+        assert_eq!(unpacked.counter, 3);
+        assert_eq!(unpacked.public_key, pk_bytes);
+
+        let program_id = [0x11u8; 32];
+        let authority = [0x22u8; 32];
+        let intent = b"transfer:1000000:lamports";
+        let msg = build_mldsa44_signing_message(&program_id, &authority, 3, intent);
+        let sig = sk.try_sign_with_seed(&[0u8; 32], &msg, b"").unwrap();
+
+        let mut ix_body = Vec::new();
+        ix_body.extend_from_slice(&3u64.to_le_bytes());
+        ix_body.extend_from_slice(&sig);
+        ix_body.extend_from_slice(&(intent.len() as u16).to_le_bytes());
+        ix_body.extend_from_slice(intent);
+
+        let (parsed_counter, parsed_sig, parsed_intent) = parse_mldsa44_authorize(&ix_body).unwrap();
+        assert_eq!(parsed_counter, 3);
+        assert_eq!(parsed_intent, intent);
+        assert!(verify_mldsa44_signature(&unpacked.public_key, &msg, &parsed_sig));
+
+        // Tampered intent must fail verification
+        let bad_msg = build_mldsa44_signing_message(&program_id, &authority, 3, b"tampered");
+        assert!(!verify_mldsa44_signature(&unpacked.public_key, &bad_msg, &parsed_sig));
+    }
 }

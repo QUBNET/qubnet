@@ -62,6 +62,23 @@ The React/Vite web app lives in `artifacts/qubnet-web/` and has its own
 artifact-managed preview workflow. It is independent of the Python CLI sample
 scan workflow; this scaffold does not connect a wallet or manage assets.
 
+## Standalone PQC Transaction Signing SDKs
+
+Reusable Python and Rust post-quantum transaction signing SDKs (finalized NIST
+FIPS 204 **ML-DSA-44** and **ML-DSA-65**) live independently from the read-only
+chain scanners and quantum demos:
+
+- `sdk/python/` (`qubnet-pqc`) — Python SDK with zero `qiskit` dependency
+- `sdk/rust/` (`qubnet-pqc`) — Rust crate using `fips204`, `sha2`, and `curve25519-dalek`
+- `sdk/vectors/` — Deterministic cross-language conformance vectors verified byte-for-byte in both languages
+
+Both SDKs support stock Solana Transaction v1 (4,096 B) ML-DSA-44 program
+authorization (wrapped by an Ed25519 fee payer or relayer, matching Tags 4–5 in
+`program/`) and draft SIMD-0759 v2 typed-signer transactions (version byte 130,
+8,192 B cap, off-curve System Program PDAs, SHA-512 transaction IDs). See
+`sdk/python/README.md` and `sdk/rust/README.md` for audit status, Ed25519
+fee-payer requirements, and SIMD-0759 draft notices.
+
 ## Commands
 
 ```bash

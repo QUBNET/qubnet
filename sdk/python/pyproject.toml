@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qubnet-pqc"
+version = "0.1.0"
+description = "Post-quantum (NIST FIPS 204 ML-DSA) transaction signing SDK for Solana v1 program authorization and SIMD-0759 v2 typed-signer transactions."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "base58>=2.1.1",
+    "dilithium-py>=1.5.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["qubnet_pqc*"]

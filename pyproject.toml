@@ -5,6 +5,7 @@ description = "A read-only quantum-exposure toolkit for Solana, Bitcoin, and Eth
 requires-python = ">=3.11"
 dependencies = [
     "base58>=2.1.1",
+    "dilithium-py>=1.5.1",
     "pytest>=9.2.0",
     "qiskit>=2.6.3",
     "qiskit-aer>=0.18.4",

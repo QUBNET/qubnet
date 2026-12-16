@@ -19,6 +19,13 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from qubnet.pqsig import XmssKey, xmss_verify  # noqa: E402
+from qubnet_pqc.solana_v1 import (  # noqa: E402
+    build_authorize_ix as ix_authorize_mldsa44,
+    build_register_pubkey_ix as ix_register_mldsa44,
+    parse_authorize_ix as parse_authorize_mldsa44,
+    parse_register_pubkey_ix as parse_register_mldsa44,
+    verify_authorize_ix as verify_authorize_mldsa44,
+)
 
 CHAINS = 67
 
