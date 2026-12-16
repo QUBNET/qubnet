@@ -9,6 +9,7 @@ import Programs from '@/pages/programs';
 import Accounts from '@/pages/accounts';
 import Transactions from '@/pages/transactions';
 import AsciiStudio from '@/pages/ascii-studio';
+import Signing from '@/pages/signing';
 import Standards from '@/pages/standards';
 import { Shell } from '@/components/shell';
 import { ScanProvider } from '@/context/scan-context';
@@ -27,6 +28,7 @@ function Router() {
           <Route path="/transactions" component={Transactions} />
           <Route path="/ascii" component={AsciiStudio} />
           <Route path="/standards" component={Standards} />
+          <Route path="/signing" component={Signing} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

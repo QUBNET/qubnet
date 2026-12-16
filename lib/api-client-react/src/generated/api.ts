@@ -28,9 +28,12 @@ import type {
   AddressClassifyRequest,
   ErrorResponse,
   HealthStatus,
+  MainnetBlockhash200,
+  MainnetEvidence,
   PqcAssessment,
   ProgramInspectRequest,
   ProgramInspectResponse,
+  ReceiptInput,
   SquadsInput,
   SquadsPolicy,
   TransactionAnalyzeRequest,
@@ -86,6 +89,168 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getMainnetBlockhashUrl = () => {
+
+
+
+
+  return `/api/mainnet/blockhash`
+}
+
+export const mainnetBlockhash = async ( options?: Parameters<typeof customFetch>[1]): Promise<MainnetBlockhash200> => {
+
+  return customFetch<MainnetBlockhash200>(getMainnetBlockhashUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getMainnetBlockhashQueryKey = () => {
+    return [
+    `/api/mainnet/blockhash`
+    ] as const;
+    }
+
+
+export const getMainnetBlockhashQueryOptions = <TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMainnetBlockhashQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof mainnetBlockhash>>> = ({ signal }) => mainnetBlockhash({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MainnetBlockhashQueryResult = NonNullable<Awaited<ReturnType<typeof mainnetBlockhash>>>
+export type MainnetBlockhashQueryError = ErrorType<void>
+
+
+export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mainnetBlockhash>>,
+          TError,
+          Awaited<ReturnType<typeof mainnetBlockhash>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mainnetBlockhash>>,
+          TError,
+          Awaited<ReturnType<typeof mainnetBlockhash>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMainnetBlockhashQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMainnetReceiptUrl = () => {
+
+
+
+
+  return `/api/mainnet/receipt`
+}
+
+export const mainnetReceipt = async (receiptInput: ReceiptInput, options?: Parameters<typeof customFetch>[1]): Promise<MainnetEvidence> => {
+
+  return customFetch<MainnetEvidence>(getMainnetReceiptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(receiptInput)
+  }
+);}
+
+
+
+
+
+export const getMainnetReceiptMutationKey = () => ['mainnetReceipt'] as const;
+
+export const getMainnetReceiptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mainnetReceipt>>, TError,MainnetReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mainnetReceipt>>, TError,MainnetReceiptMutationVariables, TContext> => {
+
+const mutationKey = getMainnetReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mainnetReceipt>>, MainnetReceiptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mainnetReceipt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MainnetReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof mainnetReceipt>>>
+    export type MainnetReceiptMutationBody = BodyType<ReceiptInput>
+    export type MainnetReceiptMutationError = ErrorType<void>
+    export type MainnetReceiptMutationVariables = {data: BodyType<ReceiptInput>}
+
+    export const useMainnetReceipt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mainnetReceipt>>, TError,MainnetReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mainnetReceipt>>,
+        TError,
+        MainnetReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMainnetReceiptMutationOptions(options), queryClient);
+    }
 
 export const getHealthCheckUrl = () => {
 

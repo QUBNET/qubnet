@@ -15,6 +15,33 @@ tags:
   - name: pqc
     description: Post-quantum cryptographic standards and quantum threat research
 paths:
+  /mainnet/blockhash:
+    get:
+      operationId: mainnetBlockhash
+      responses:
+        '200':
+          description: Recent Mainnet blockhash for a memo
+          content:
+            application/json:
+              schema: { type: object, required: [blockhash], properties: {blockhash: {type: string}} }
+        '502': { description: Mainnet unavailable }
+  /mainnet/receipt:
+    post:
+      operationId: mainnetReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReceiptInput' }
+      responses:
+        '200':
+          description: Finalized successful Mainnet instruction evidence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MainnetEvidence' }
+        '400': { description: Invalid signature }
+        '404': { description: Not finalized or transaction failed }
+        '502': { description: Mainnet unavailable }
   /healthz:
     get:
       operationId: healthCheck
@@ -1121,6 +1148,31 @@ components:
         - solanaRoadmap
         - aiThreatNote
 
+    ReceiptInput:
+      type: object
+      required: [signature]
+      properties:
+        signature: { type: string, minLength: 64, maxLength: 88 }
+        authority: { type: string, minLength: 32, maxLength: 44 }
+    MainnetEvidence:
+      type: object
+      required: [slot, payer, instructions]
+      properties:
+        slot: { type: integer }
+        payer: { type: string }
+        owner: { type: string }
+        state: { type: string }
+        instructions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptInstruction'
+    ReceiptInstruction:
+      type: object
+      required: [program, accounts, data]
+      properties:
+        program: { type: string }
+        accounts: { type: array, items: {type: string} }
+        data: { type: string }
     SquadsInput:
       type: object
       required: [address, network, authority, index]

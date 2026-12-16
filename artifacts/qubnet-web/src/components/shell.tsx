@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal } from "lucide-react";
+import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
 import { exportJson, exportMarkdown } from "@/lib/export";
@@ -13,6 +13,7 @@ const NAV = [
   { href: "/transactions", label: "Tx Inspector", code: "04", icon: Layers },
   { href: "/ascii", label: "ASCII Studio", code: "05", icon: Terminal },
   { href: "/standards", label: "PQC Standards", code: "06", icon: FileBadge },
+  { href: "/signing", label: "PQC Signing Studio", code: "07", icon: KeyRound },
 ];
 
 function Mark() {
@@ -42,7 +43,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {NAV.map((n) => {
             const active = loc === n.href;
             return (
-              <Link key={n.href} href={n.href} data-testid={`link-nav-${n.code}`}
+              <Link key={n.href} href={n.href} aria-label={n.label} data-testid={`link-nav-${n.code}`}
                 className={cn("group relative flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] whitespace-nowrap transition-colors",
                   active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}>
                 <span className={cn("absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-sidebar-primary transition-transform origin-center", active ? "scale-y-100" : "scale-y-0")} />
@@ -55,16 +56,16 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="hidden md:block p-3 border-t border-sidebar-border space-y-2.5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-sidebar-foreground/70" data-testid="status-readonly">
-            <Lock className="h-3 w-3 text-sidebar-primary" /> Read-only. No signing.
+            <Lock className="h-3 w-3 text-sidebar-primary" /> {loc==="/signing"?"Local signing · Mainnet":"Read-only analyzer"}
           </div>
           <p className="text-[11px] leading-snug text-sidebar-foreground/45">
-            Qubnet reads public keys and RPC data only. It never requests signatures, builds transactions, or asks for seed phrases.
+            {loc==="/signing"?"Only the Studio requests signatures. Publishing a public memo requires wallet approval and a network fee. Never enter a seed phrase.":"Scans use public RPC data only. Signing is optional and confined to the Signing Studio. Never enter a seed phrase."}
           </p>
         </div>
       </aside>
 
       <div className="min-w-0 grid-paper">
-        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background/90 backdrop-blur px-4 md:px-6 py-2">
+        {loc!=="/signing" && <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background/90 backdrop-blur px-4 md:px-6 py-2">
           <div className="flex items-center gap-2 min-w-0" data-testid="status-active-report">
             <span className={cn("h-2 w-2 rounded-full", isScanning && "blink")} style={{ background: isScanning ? "hsl(var(--primary))" : report ? "hsl(var(--accent))" : "hsl(var(--muted-foreground))" }} />
             <span className="font-mono text-[11px] uppercase tracking-wider">
@@ -87,7 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <FileText className="h-3.5 w-3.5" /> Markdown
             </button>
           </div>
-        </div>
+        </div>}
         <main className="px-4 md:px-6 py-5 max-w-[1440px]">{children}</main>
       </div>
     </div>

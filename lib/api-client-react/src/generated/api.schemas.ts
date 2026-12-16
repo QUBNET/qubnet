@@ -509,6 +509,33 @@ export interface PqcAssessment {
   aiThreatNote: string;
 }
 
+export interface ReceiptInput {
+  /**
+     * @minLength 64
+     * @maxLength 88
+     */
+  signature: string;
+  /**
+     * @minLength 32
+     * @maxLength 44
+     */
+  authority?: string;
+}
+
+export interface ReceiptInstruction {
+  program: string;
+  accounts: string[];
+  data: string;
+}
+
+export interface MainnetEvidence {
+  slot: number;
+  payer: string;
+  owner?: string;
+  state?: string;
+  instructions: ReceiptInstruction[];
+}
+
 export interface SquadsInput {
   /**
      * @minLength 32
@@ -579,4 +606,8 @@ export interface WalletScanResponse {
   activitySeries: ActivityBucket[];
   pqcAssessment: PqcAssessment;
 }
+
+export type MainnetBlockhash200 = {
+  blockhash: string;
+};
 

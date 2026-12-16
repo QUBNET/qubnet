@@ -8,6 +8,37 @@
 import * as zod from 'zod';
 
 
+export const MainnetBlockhashResponse = zod.object({
+  "blockhash": zod.string()
+})
+
+
+export const mainnetReceiptBodySignatureMin = 64;
+export const mainnetReceiptBodySignatureMax = 88;
+
+export const mainnetReceiptBodyAuthorityMin = 32;
+export const mainnetReceiptBodyAuthorityMax = 44;
+
+
+
+export const MainnetReceiptBody = zod.object({
+  "signature": zod.string().min(mainnetReceiptBodySignatureMin).max(mainnetReceiptBodySignatureMax),
+  "authority": zod.string().min(mainnetReceiptBodyAuthorityMin).max(mainnetReceiptBodyAuthorityMax).optional()
+})
+
+export const MainnetReceiptResponse = zod.object({
+  "slot": zod.int(),
+  "payer": zod.string(),
+  "owner": zod.string().optional(),
+  "state": zod.string().optional(),
+  "instructions": zod.array(zod.object({
+  "program": zod.string(),
+  "accounts": zod.array(zod.string()),
+  "data": zod.string()
+}))
+})
+
+
 /**
  * Returns server health status
  * @summary Health check

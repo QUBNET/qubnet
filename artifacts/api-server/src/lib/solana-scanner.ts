@@ -269,7 +269,7 @@ interface RpcResponse<T> {
   error?: { code: number; message: string };
 }
 
-async function rpcCall<T>(
+export async function rpcCall<T>(
   rpcUrl: string,
   method: string,
   params: unknown[],
