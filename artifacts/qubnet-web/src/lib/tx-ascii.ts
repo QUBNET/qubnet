@@ -1,3 +1,4 @@
+import { mixedFit } from "./mixed-fit";
 import type { TransactionAnalyzeResponse } from "@workspace/api-client-react";
 import { fmtNum, short } from "@/lib/format";
 
@@ -203,12 +204,14 @@ export function renderPacketMapAscii(
 
   // PQC Signature Fit Bars against 4,096 B v1 cap
   const baseNoSigs = Math.max(0, tx.pqcFit.wireBytes - sigBytes);
+  const mix=mixedFit(tx.pqcFit.wireBytes);
   const schemes = [
     { name: "Ed25519    ", total: tx.pqcFit.wireBytes, fits: true },
     { name: "Falcon-512 ", total: baseNoSigs + tx.signaturesCount * 666, fits: tx.pqcFit.falcon512Fits },
     { name: "Winternitz ", total: baseNoSigs + tx.signaturesCount * 849, fits: tx.pqcFit.vectorWinternitzFits },
     { name: "Vector XMSS", total: baseNoSigs + tx.signaturesCount * 1037, fits: tx.pqcFit.vectorXmssFits },
     { name: "ML-DSA-44  ", total: baseNoSigs + tx.signaturesCount * 2420, fits: tx.pqcFit.mlDsa44Fits },
+    { name: "Falcon+ML44", ...mix },
     { name: "SLH-DSA128s", total: baseNoSigs + tx.signaturesCount * 7856, fits: tx.pqcFit.slhDsaFits },
   ];
 
@@ -223,6 +226,8 @@ export function renderPacketMapAscii(
     lines.push(`| ${padRight(row, innerW - 2)} |`);
   }
   lines.push(
+    `| ${padRight(`Mix: ${tx.pqcFit.wireEstimated?'est. ':''}wire + 3086 B; ${Math.abs(mix.remaining)} B ${mix.fits?'left':'over'}`,innerW-2)} |`,
+    `| ${padRight('Native sigs kept; excludes verifier overhead',innerW-2)} |`,
     `+${padCenter(tx.pqcFit.supportsAlt ? "v0 | ALTs SUPPORTED" : "v1 / LEGACY | NO ALTs", innerW)}+`,
   );
 

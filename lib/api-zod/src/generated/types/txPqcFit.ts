@@ -7,6 +7,7 @@
  */
 
 export interface TxPqcFit {
+  wireEstimated?: boolean;
   wireBytes: number;
   txLimitBytes: number;
   remainingBytes: number;

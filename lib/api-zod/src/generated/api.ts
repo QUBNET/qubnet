@@ -340,6 +340,7 @@ export const AnalyzeTransactionResponse = zod.object({
   "computeUnitsConsumed": zod.int().nullable(),
   "signaturesCount": zod.int(),
   "pqcFit": zod.object({
+  "wireEstimated": zod.boolean().optional(),
   "wireBytes": zod.int(),
   "txLimitBytes": zod.int(),
   "remainingBytes": zod.int(),

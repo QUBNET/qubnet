@@ -3,17 +3,28 @@ import {
   AnalyzeTransactionBody,
   ClassifyAddressBody,
   InspectProgramsBody,
-  ScanWalletBody,
+  ScanWalletBody, ReadSquadsBody, ReadSquadsResponse,
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
   analyzeTransactionLive,
   classifyAddressWithOptionalLive,
   inspectProgramsLive,
-  scanWalletLive,
+  scanWalletLive, linkedPolicy,
 } from "../lib/solana-scanner";
 
 const router: IRouter = Router();
+
+router.post('/scan/squads', async (req,res)=>{
+  const parsed=ReadSquadsBody.safeParse(req.body);
+  if(!parsed.success){res.status(400).json({error:'Invalid multisig address, network or vault index.'});return;}
+  try {res.json(ReadSquadsResponse.parse(await linkedPolicy(parsed.data)));}
+  catch(err){
+    const message=err instanceof Error ? err.message : '';
+    if(message.startsWith('Invalid')) res.status(400).json({error:message});
+    else res.status(502).json({error:'Unable to read Squads policy from RPC.'});
+  }
+});
 
 router.post("/scan/wallet", async (req, res) => {
   const parsed = ScanWalletBody.safeParse(req.body);

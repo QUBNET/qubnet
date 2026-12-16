@@ -19,6 +19,13 @@ export default function Standards() {
         <p className="text-sm text-muted-foreground">Conformance reference for migrating Solana signing away from {c.curveName}.</p>
       </div>
 
+      <Panel kicker="S" title="Squads · mixed approvals on Solana mainnet" testId="panel-squads-milestone">
+        <div className="grid gap-3 md:grid-cols-[1fr_2fr] text-xs leading-relaxed">
+          <div><div className="font-mono text-primary uppercase">14 Dec 2026 · reported test</div><div className="font-display text-base font-semibold">2 of 3 · Falcon-512 + ML-DSA-44</div><a className="underline text-muted-foreground" href="https://x.com/SimkinStepan/status/2132535269802811651" target="_blank" rel="noreferrer">Stepan Simkin’s announcement ↗</a></div>
+          <p>Squads reported approval by two lattice-based signers alongside one Ed25519 member. Any two votes in this example require at least one PQC vote. This is application-level authorization, not native Solana signing or evidence of two independent mathematical families. The announcement does not establish the packet layout or general availability.</p>
+        </div>
+      </Panel>
+
       <Panel kicker="M" title="Conformance matrix" testId="panel-matrix">
         <div className="-m-3.5 overflow-x-auto">
           <table className="w-full text-[12px]">

@@ -390,6 +390,7 @@ components:
     TxPqcFit:
       type: object
       properties:
+        wireEstimated: { type: boolean }
         wireBytes:
           type: integer
         txLimitBytes:

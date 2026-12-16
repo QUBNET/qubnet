@@ -1,3 +1,4 @@
+import { Policy } from "@/components/squads";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -225,6 +226,11 @@ export default function Overview() {
                     : "Most programs inherit Solana's base PQ switch automatically, except custom ECC precompile verifiers (bridges) and Stake/Vote accounts (Phase 2 Quantumglow, end of 2027)."}
                 </p>
               </div>
+            </div>
+            <div className="mt-3 text-xs leading-relaxed">
+              <span className="font-mono uppercase text-primary">4 · Squads v4 governance</span>
+              <p className="text-muted-foreground">Scan the multisig account to check voting permissions and PQC requirements. For a vault upgrade authority, verify its multisig link under Programs &amp; CPI. The December 2026 Squads test demonstrated mixed approvals, not a network-wide change.</p>
+              {r.squads && <Policy policy={r.squads}/>}
             </div>
           </Panel>
 

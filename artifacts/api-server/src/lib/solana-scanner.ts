@@ -1,3 +1,5 @@
+import { SQUADS, readPolicy, vaultAddress } from './squads';
+import type { SquadsInput } from '@workspace/api-zod';
 import type {
   ActivityBucket,
   AddressClassifyRequest,
@@ -950,6 +952,20 @@ function buildActivitySeries(
   );
 }
 
+type PolicyAccount = Parameters<typeof readPolicy>[1];
+function loadPolicy(url:string,address:string,account:PolicyAccount){
+  return readPolicy(address,account,async keys=>(await rpcCall<{value:PolicyAccount[]}>(url,'getMultipleAccounts',[keys,{encoding:'base64',dataSlice:{offset:0,length:111}}])).value,decodeVectorAccountHeader);
+}
+
+export async function linkedPolicy(input:SquadsInput){
+  if(vaultAddress(input.address,input.index)!==input.authority) throw Error('Invalid link: the derived vault does not match this upgrade authority.');
+  const url=resolveRpcUrl(input.network,input.rpcUrl);
+  const {value}=await rpcCall<{value:PolicyAccount}>(url,'getAccountInfo',[input.address,{encoding:'base64'}]);
+  const policy=await loadPolicy(url,input.address,value);
+  if(!policy) throw Error('Invalid Squads v4 multisig account on this network.');
+  return policy;
+}
+
 export async function scanWalletLive(
   req: WalletScanRequest,
 ): Promise<WalletScanResponse> {
@@ -1273,6 +1289,8 @@ export async function scanWalletLive(
   const { findings, overallRiskLevel, pqcReadinessScore } =
     buildSecurityAnalysis(wallet, holdings, programs, accounts, transactions);
 
+  const squads = acctInfo?.value?.owner===SQUADS ? await loadPolicy(rpcUrl,address,acctInfo.value) : null;
+  if(acctInfo?.value?.owner===SQUADS && !squads) warnings.push('Squads-owned account is not a recognized v4 multisig. Voting policy unavailable.');
   // If the scanned address is a Blueshift Vector account, decode its active scheme header
   if (wallet.owner === VECTOR_PROGRAM_ID && acctInfo?.value?.data?.[0]) {
     const vec = decodeVectorAccountHeader(acctInfo.value.data[0]);
@@ -1314,6 +1332,7 @@ export async function scanWalletLive(
     network: req.network,
     rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
     wallet,
+    ...(squads ? {squads} : {}),
     holdings,
     coverage: {
       signaturesScanned: pageSigs.length,
@@ -2233,6 +2252,7 @@ export async function analyzeTransactionLive(
     signaturesCount,
     pqcFit: {
       wireBytes,
+      wireEstimated: !rawWireTx?.transaction?.[0],
       txLimitBytes,
       remainingBytes,
       supportsAlt,

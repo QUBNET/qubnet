@@ -1,3 +1,4 @@
+import { mixedFit } from "@/lib/mixed-fit";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Search, ShieldAlert, Terminal, Lock, Unlock, HelpCircle, CheckCircle2, XCircle, Layers } from "lucide-react";
@@ -12,6 +13,15 @@ import { cn } from "@/lib/utils";
 
 const NETS: SolanaNetwork[] = ["mainnet-beta", "devnet", "testnet", "custom"];
 const SIG_B58 = /^[1-9A-HJ-NP-Za-km-z]{64,128}$/;
+
+function MixedBudget({tx}:{tx:TransactionAnalyzeResponse}) {
+  const m=mixedFit(tx.pqcFit.wireBytes);
+  return <div className="border-y border-border py-3 my-3 space-y-1 text-xs">
+    <div className="font-mono uppercase text-primary">Mixed approval estimate · Falcon-512 + ML-DSA-44</div>
+    <div className="font-semibold">{m.total.toLocaleString()} B / 4,096 B · {Math.abs(m.remaining).toLocaleString()} B {m.fits?'remaining':'over'}</div>
+    <p className="text-muted-foreground">{tx.pqcFit.wireEstimated?'Estimated':'Measured'} packet + 3,086 B (666 + 2,420). Retains native signatures. Excludes new accounts, keys, verifier instructions and version conversion. Only 1,010 B remains for all other data, so separate approvals may be needed. Not a reconstruction of the Squads test.</p>
+  </div>;
+}
 
 function Mutability({ isImmutable, isUpgradeable }: { isImmutable: boolean | null; isUpgradeable: boolean | null }) {
   if (isImmutable) return <span className="inline-flex items-center gap-1 text-accent font-mono text-[11px]"><Lock className="h-3 w-3" />immutable</span>;
@@ -253,6 +263,7 @@ export default function Transactions() {
                 </div>
               ))}
             </div>
+            <MixedBudget tx={result}/>
             <p className="text-[12.5px] text-foreground/85">{result.pqcFit.note}</p>
             <p className="text-[11.5px] text-muted-foreground mt-1.5 font-mono">{result.pqcFit.v1HeaderLimitsNote}</p>
           </Panel>

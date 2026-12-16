@@ -1,3 +1,4 @@
+import { VaultLink } from "@/components/squads";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Boxes, Lock, Unlock, HelpCircle, Search, RefreshCw, ShieldCheck } from "lucide-react";
@@ -33,7 +34,7 @@ function Mutability({ isImmutable, isUpgradeable }: { isImmutable: boolean | nul
 }
 
 export default function Programs() {
-  const { report: r } = useScan();
+  const { report: r, lastRequest } = useScan();
   const topQuery = useInspectPrograms();
   const customQuery = useInspectPrograms();
 
@@ -41,7 +42,7 @@ export default function Programs() {
   const [customInput, setCustomInput] = useState("");
   const [customNetwork, setCustomNetwork] = useState<SolanaNetwork>("mainnet-beta");
   const [customRpcUrl, setCustomRpcUrl] = useState("");
-  const [customResults, setCustomResults] = useState<ProgramSecurityProfile[]>([]);
+  const [customResults, setCustomResults] = useState<(ProgramSecurityProfile & {sourceNetwork?:SolanaNetwork;sourceRpc?:string})[]>([]);
   const [customErr, setCustomErr] = useState<string | null>(null);
 
   // Top Solana programs live state
@@ -94,7 +95,7 @@ export default function Programs() {
       {
         onSuccess: (res) => {
           if (res.programs[0]) {
-            const p = res.programs[0];
+            const p = {...res.programs[0],sourceNetwork:customNetwork,sourceRpc:customNetwork==="custom"?customRpcUrl:undefined};
             setCustomResults((prev) => [p, ...prev.filter((x) => x.programId !== p.programId)]);
             setSelectedTopId(p.programId);
             setCustomInput("");
@@ -109,7 +110,7 @@ export default function Programs() {
   };
 
   const combinedDirectory = useMemo(() => {
-    const map = new Map<string, ProgramSecurityProfile>();
+    const map = new Map<string, (typeof customResults)[number]>();
     for (const p of customResults) map.set(p.programId, p);
     for (const p of topPrograms) {
       if (!map.has(p.programId)) map.set(p.programId, p);
@@ -336,7 +337,7 @@ export default function Programs() {
                       {activeDirProgram.upgradeAuthorityOnCurve === true ? (
                         <Tag tone="primary">on-curve Ed25519 key — quantum-exposed</Tag>
                       ) : activeDirProgram.upgradeAuthorityOnCurve === false ? (
-                        <Tag tone="accent">off-curve (PDA / multisig)</Tag>
+                        <><Tag>off-curve · governance unconfirmed</Tag><VaultLink key={JSON.stringify([activeDirProgram.upgradeAuthority,activeDirProgram.sourceNetwork ?? "mainnet-beta",activeDirProgram.sourceRpc])} authority={activeDirProgram.upgradeAuthority} network={activeDirProgram.sourceNetwork ?? "mainnet-beta"} rpcUrl={activeDirProgram.sourceRpc}/></>
                       ) : (
                         <Tag>curve unknown</Tag>
                       )}
@@ -482,7 +483,7 @@ export default function Programs() {
                               {activeWalletProgram.upgradeAuthorityOnCurve === true ? (
                                 <Tag tone="primary">on-curve Ed25519 key — quantum-exposed</Tag>
                               ) : activeWalletProgram.upgradeAuthorityOnCurve === false ? (
-                                <Tag tone="accent">off-curve (PDA / multisig)</Tag>
+                                <><Tag>off-curve · governance unconfirmed</Tag><VaultLink key={JSON.stringify([activeWalletProgram.upgradeAuthority,r.network as SolanaNetwork,lastRequest?.rpcUrl])} authority={activeWalletProgram.upgradeAuthority} network={r.network as SolanaNetwork} rpcUrl={lastRequest?.rpcUrl}/></>
                               ) : (
                                 <Tag>curve unknown</Tag>
                               )}
