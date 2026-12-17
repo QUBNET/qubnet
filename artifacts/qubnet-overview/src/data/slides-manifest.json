@@ -1,0 +1,66 @@
+[
+  {
+    "id": "4578bd9b-ef19-41e1-833f-c8d044779108",
+    "position": 1,
+    "filepath": "src/pages/slides/Cover.tsx",
+    "title": "Qubnet",
+    "description": "Qubnet",
+    "speakerNotes": ""
+  },
+  {
+    "id": "07a7f5e3-2e33-44e2-bf2b-3e38d24b2db5",
+    "position": 2,
+    "filepath": "src/pages/slides/Keys.tsx",
+    "title": "Which keys can authorize an action?",
+    "description": "Which keys can authorize an action?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "6edc15f2-5912-4734-88dd-dfea3444dcb9",
+    "position": 3,
+    "filepath": "src/pages/slides/Scan.tsx",
+    "title": "Start with a read-only scan",
+    "description": "Start with a read-only scan",
+    "speakerNotes": ""
+  },
+  {
+    "id": "2d4323f7-2151-4563-926b-0ceabd546053",
+    "position": 4,
+    "filepath": "src/pages/slides/Vote.tsx",
+    "title": "A 2-of-3 vote can mean two different things",
+    "description": "A 2-of-3 vote can mean two different things",
+    "speakerNotes": ""
+  },
+  {
+    "id": "0efb09ef-dcb7-4457-91e9-22568591d1e2",
+    "position": 5,
+    "filepath": "src/pages/slides/Packet.tsx",
+    "title": "Can both signatures fit in one packet?",
+    "description": "Can both signatures fit in one packet?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "e6a7a25c-efee-4cac-833b-aec195a612d0",
+    "position": 6,
+    "filepath": "src/pages/slides/Signing.tsx",
+    "title": "Signing Studio links two keys to one statement",
+    "description": "Signing Studio links two keys to one statement",
+    "speakerNotes": ""
+  },
+  {
+    "id": "902d055c-d511-4e83-b6f4-309bf0fa2bee",
+    "position": 7,
+    "filepath": "src/pages/slides/Receipt.tsx",
+    "title": "What does a Mainnet receipt prove?",
+    "description": "What does a Mainnet receipt prove?",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5acbfe15-b62b-4ce8-b32d-f9340f117bdd",
+    "position": 8,
+    "filepath": "src/pages/slides/Next.tsx",
+    "title": "The next milestone is a trusted Mainnet verifier",
+    "description": "The next milestone is a trusted Mainnet verifier",
+    "speakerNotes": ""
+  }
+]

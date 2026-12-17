@@ -1,0 +1,28 @@
+kind = "slides"
+previewPath = "/qubnet-overview/"
+title = "Qubnet — Product Overview"
+description = "An eight-slide overview of Solana quantum exposure analysis and post-quantum identity proofs for developers and ecosystem partners."
+version = "1.0.0"
+id = "artifacts/qubnet-overview"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/qubnet-overview/" ]
+localPort = 20816
+
+[services.development]
+run = "pnpm --filter @workspace/qubnet-overview run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/qubnet-overview", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/qubnet-overview/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20816"
+BASE_PATH = "/qubnet-overview/"

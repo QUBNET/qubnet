@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-primary: var(--slide-primary);
+  --color-accent: var(--slide-accent);
+  --color-bg: var(--slide-bg);
+  --color-text: var(--slide-text);
+  --color-muted: var(--slide-muted);
+  --font-display: var(--font-display-family);
+  --font-body: var(--font-body-family);
+  --font-mono: var(--font-mono-family);
+  --color-navy: #141a2e;
+  --color-navy2: #222a42;
+  --color-paper: #f5f2ec;
+  --color-line: #d9d3c7;
+}
+
+:root {
+  --slide-primary: #f25a22;
+  --slide-accent: #1e7380;
+  --slide-bg: #f5f2ec;
+  --slide-text: #141a2e;
+  --slide-muted: #5c6274;
+  --font-display-family: 'IBM Plex Sans Condensed', sans-serif;
+  --font-body-family: 'IBM Plex Sans', sans-serif;
+  --font-mono-family: 'JetBrains Mono', monospace;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--slide-bg);
+  color: var(--slide-text);
+}
+
+.slide {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.slide-viewer {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grid-paper { background-color: #f5f2ec; background-image: linear-gradient(rgba(20,26,46,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(20,26,46,0.06) 1px, transparent 1px); background-size: 2.5vw 2.5vw; }
+.grid-dark { background-color: #141a2e; background-image: linear-gradient(rgba(245,242,236,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(245,242,236,0.06) 1px, transparent 1px); background-size: 2.5vw 2.5vw; }
