@@ -1,0 +1,291 @@
+// pnpm --filter @workspace/qubnet-web test:scan
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Router } from "wouter";
+import Overview from "../src/pages/overview";
+import Accounts from "../src/pages/accounts";
+import { readPublicKey, readStandardKey } from "../src/lib/wallet";
+import { mergeScan } from "../src/lib/merge-scan";
+import { scanWalletLive } from "../../api-server/src/lib/solana-scanner";
+import {
+  encodeBase58,
+  decodeBase58,
+  TOKEN_2022_PROGRAM_ID as t22,
+  SPL_TOKEN_PROGRAM_ID as spl,
+  SYSTEM_PROGRAM_ID as system,
+  BPF_UPGRADEABLE_LOADER_ID as loader,
+} from "../../api-server/src/lib/ed25519";
+import { exportMarkdown, exportJson } from "../src/lib/export";
+const id = (n) => encodeBase58(new Uint8Array(32).fill(n));
+const address = id(3),
+  input = { address, network: "devnet", maxTransactions: 2 };
+const details = (tag, key) => {
+  const b = Buffer.alloc(45);
+  b[0] = tag;
+  if (tag === 3) b[12] = Number(!!key);
+  if (key) b.set(decodeBase58(key), tag === 3 ? 13 : 4);
+  return {
+    owner: loader,
+    executable: tag === 2,
+    data: [b.toString("base64"), "base64"],
+  };
+};
+function rpc(t, opts = {}) {
+  const calls = [];
+  const sigs = Array.from({ length: 8 }, (_, i) => ({
+    signature: `sig${i}`,
+    slot: 9 - i,
+    blockTime: 1735100000 - i * 43200,
+    err: null,
+  }));
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    calls.push({ method, params, url });
+    const ok = (result) => Response.json({ result });
+    const rate = () => new Response("", { status: 429 });
+    if (method === "getAccountInfo")
+      return ok({ value: { lamports: 1, owner: system, executable: false } });
+    if (method === "getTokenAccountsByOwner") {
+      const owner = params[1].programId,
+        classic = owner === spl;
+      if (opts.tokenFail && !classic) return rate();
+      return ok({
+        value: [
+          {
+            pubkey: id(classic ? 5 : 6),
+            account: {
+              owner,
+              data: {
+                parsed: {
+                  info: {
+                    owner: classic ? address : id(19),
+                    mint: id(classic ? 7 : 8),
+                    delegate: classic ? id(10) : undefined,
+                    delegatedAmount: { amount: "9" },
+                    closeAuthority: id(11),
+                    tokenAmount: { amount: "125", decimals: 2, uiAmount: null },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      });
+    }
+    if (method === "getSignaturesForAddress") {
+      if (opts.historyFail) return rate();
+      const cursor = params[1].before,
+        start = cursor ? sigs.findIndex((x) => x.signature === cursor) + 1 : 0;
+      return ok(sigs.slice(start, start + params[1].limit));
+    }
+    if (method === "getTransaction") {
+      const i = Number(params[0].slice(3));
+      if (opts.partial && i === 0) return rate();
+      if (opts.partial && i === 1) return ok(null);
+      return ok({
+        version: i === 0 ? 0 : i === 1 ? 1 : "legacy",
+        transaction: {
+          message: {
+            accountKeys: [
+              { pubkey: address, signer: true, writable: true },
+              { pubkey: id(22 + i), source: "lookupTable", writable: true },
+            ],
+            instructions: [{ programId: system }],
+          },
+        },
+        meta: {
+          err: i === 0 ? "failed" : null,
+          fee: 2,
+          loadedAddresses:
+            i === 0 ? { writable: [id(22)], readonly: [id(90)] } : undefined,
+          innerInstructions: [
+            { instructions: [{ programId: i < 2 ? id(12) : id(13) }] },
+          ],
+        },
+      });
+    }
+    if (method === "getMultipleAccounts")
+      return ok({
+        value: params[0].map((k) => {
+          if (k === id(8))
+            return {
+              owner: t22,
+              data: {
+                parsed: {
+                  info: {
+                    extensions: [
+                      { extension: "transferHook" },
+                      { extension: "permanentDelegate" },
+                    ],
+                  },
+                },
+              },
+            };
+          if (k === id(12) || k === id(13))
+            return details(2, k === id(12) ? id(14) : id(15));
+          if (k === id(14)) return details(3, address);
+          if (k === id(15)) return details(3, null);
+          return { owner: system, lamports: 100 };
+        }),
+      });
+    throw Error(`Unexpected RPC ${method}`);
+  });
+  return calls;
+}
+test("a scan reads balances, two non-overlapping pages, versioned keys, CPI, permissions and program metadata", async (t) => {
+  const calls = rpc(t),
+    first = await scanWalletLive(input);
+  assert.equal(first.wallet.solBalance, 1e-9);
+  assert.equal(first.holdings.length, 2);
+  assert.equal(first.holdings[0].uiAmount, 1.25);
+  assert.equal(first.transactions[0].loadedAddressesCount, 2);
+  assert.equal(first.transactions[1].loadedAddressesCount, 1);
+  assert.equal(first.transactions[0].status, "failed");
+  assert.equal(first.accounts.find((a) => a.address === id(22)).touchCount, 1);
+  assert.deepEqual(
+    first.transactions.map((x) => x.version),
+    ["0", "1"],
+  );
+  assert.deepEqual(first.transactions[0].directProgramIds, [system]);
+  assert.deepEqual(first.transactions[0].cpiProgramIds, [id(12)]);
+  assert.equal(
+    first.programs.find((p) => p.programId === id(12)).upgradeAuthority,
+    address,
+  );
+  for (const prefix of [
+    "token-delegate",
+    "token-close",
+    "owner-",
+    "token2022-ext",
+    "prog-upgrade",
+    "wallet-ed25519",
+  ])
+    assert.ok(
+      first.findings.some((f) => f.id.startsWith(prefix)),
+      prefix,
+    );
+  assert.deepEqual(first.holdings[1].extensions, [
+    "transferHook",
+    "permanentDelegate",
+  ]);
+  const second = await scanWalletLive({
+    ...input,
+    beforeSignature: first.coverage.nextBeforeSignature,
+  });
+  assert.equal(
+    second.programs.find((p) => p.programId === id(13)).isImmutable,
+    true,
+  );
+  const r = mergeScan(first, second);
+  assert.equal(r.summary.uniqueProgramsInteracted, 3);
+  assert.equal(r.coverage.signaturesScanned, 4);
+  assert.equal(r.summary.failedTransactionsCount, 1);
+  assert.equal(r.accounts.find((a) => a.address === address).touchCount, 4);
+  assert.equal(
+    r.activitySeries.reduce((n, d) => n + d.total, 0),
+    4,
+  );
+  assert.equal(r.summary.totalFindings, r.findings.length);
+  assert.equal(r.summary.overallRiskLevel, "critical");
+  assert.equal(r.coverage.oldestBlockTime, second.coverage.oldestBlockTime);
+  assert.equal(r.coverage.newestBlockTime, first.coverage.newestBlockTime);
+  assert.throws(() => mergeScan(first, first));
+  assert.ok(
+    calls.every(
+      (c) =>
+        c.method.startsWith("get") && c.url === "https://api.devnet.solana.com",
+    ),
+  );
+  assert.deepEqual(
+    calls
+      .filter((c) => c.method === "getSignaturesForAddress")
+      .map((c) => c.params[1]),
+    [{ limit: 3 }, { limit: 3, before: "sig1" }],
+  );
+});
+test("RPC 429, skipped batches, null transactions and token lookup errors are explicit", async (t) => {
+  rpc(t, { partial: true, tokenFail: true });
+  const r = await scanWalletLive({ ...input, maxTransactions: 6 });
+  assert.equal(r.coverage.transactionsFailedToFetch, 4);
+  assert.equal(r.transactions.length, 2);
+  assert.equal(r.coverage.nextBeforeSignature, "sig5");
+  assert.match(r.coverage.warnings.join(" "), /429/);
+  assert.match(r.coverage.warnings.join(" "), /Token-2022 lookup failed/);
+  assert.equal(r.holdings.length, 1);
+});
+test("unavailable history still shows wallet balances; an older-page failure preserves the cursor", async (t) => {
+  rpc(t, { historyFail: true });
+  const r = await scanWalletLive(input);
+  assert.equal(r.holdings.length, 2);
+  assert.match(r.coverage.warnings.join(" "), /history unavailable/);
+  await assert.rejects(
+    scanWalletLive({ ...input, beforeSignature: "sig1" }),
+    /older signatures/,
+  );
+});
+test("both connection paths request only a public key", async () => {
+  const calls = [];
+  const provider = new Proxy(
+    { connect: async () => ({ publicKey: address, accounts: [{ address }] }) },
+    {
+      get(o, k) {
+        calls.push(k);
+        return o[k];
+      },
+    },
+  );
+  assert.equal(await readPublicKey(provider), address);
+  assert.equal(
+    await readStandardKey({ features: { "standard:connect": provider } }),
+    address,
+  );
+  assert.deepEqual(calls, ["connect", "connect"]);
+});
+test("report renders with coverage, public-only controls, mint flags, standards and client exports", async (t) => {
+  rpc(t);
+  const r = await scanWalletLive(input);
+  globalThis.scanFixture = { report: r, lastRequest: input };
+  const render = (Page) =>
+    renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(Router, { ssrPath: "/" }, createElement(Page)),
+      ),
+    );
+  const html = render(Overview);
+  assert.match(html, /Connect wallet/);
+  assert.match(html, /Run live scan/);
+  assert.match(html, /Scan coverage/i);
+  assert.match(html, /Security findings/);
+  assert.match(html, /sig0/);
+  assert.match(render(Accounts), /permanentDelegate/);
+  const blobs = [];
+  t.mock.method(URL, "createObjectURL", (b) => {
+    blobs.push(b);
+    return "blob:test";
+  });
+  globalThis.document = { createElement: () => ({ click() {} }) };
+  exportJson(r);
+  exportMarkdown(r);
+  assert.deepEqual(JSON.parse(await blobs[0].text()), r);
+  const md = await blobs[1].text();
+  for (const re of [
+    /21 seconds.*secp256k1 recovery only/,
+    /hypothetical fast-clock fault-tolerant/,
+    /cofactor-8/,
+    /no Ed25519-specific recovery time/,
+    /PDAs.*no private key/,
+    /ML-KEM.*not signing/,
+    /FIPS 204/,
+    /FIPS 205/,
+    /7,856 B.*4,096 B/,
+    /800-208/,
+    /no leaf reuse/,
+    /not production-ready/,
+  ])
+    assert.match(md, re);
+});

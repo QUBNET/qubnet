@@ -1,0 +1,35 @@
+import { build } from "esbuild";
+import { resolve } from "node:path";
+const { outputFiles } = await build({
+  entryPoints: ["tests/wallet-scan.test.mjs"],
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "cjs",
+  jsx: "automatic",
+  alias: { "@": resolve("src") },
+  define: {
+    "import.meta.env.BASE_URL": '"/"',
+    "process.env.NODE_ENV": '"production"',
+  },
+  plugins: [
+    {
+      name: "mock-context",
+      setup(b) {
+        b.onResolve({ filter: /scan-context$/ }, () => ({
+          namespace: "test",
+          path: "scan-context",
+        }));
+        b.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+          contents: "export const useScan=()=>globalThis.scanFixture",
+        }));
+      },
+    },
+  ],
+});
+const { spawnSync } = await import("node:child_process");
+const result = spawnSync(process.execPath, ["--input-type=commonjs"], {
+  input: outputFiles[0].contents,
+  stdio: ["pipe", "inherit", "inherit"],
+});
+process.exitCode = result.status ?? 1;

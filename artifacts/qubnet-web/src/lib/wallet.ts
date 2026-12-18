@@ -1,3 +1,4 @@
+import { getWallets } from "@wallet-standard/app";
 // Strictly read-only wallet detection. Only reads a public key.
 // This module NEVER calls signTransaction, signMessage, or sendTransaction.
 
@@ -5,7 +6,9 @@ type PkLike = { toString(): string; toBase58?: () => string };
 type Injected = {
   isPhantom?: boolean;
   publicKey?: PkLike | null;
-  connect?: (opts?: { onlyIfTrusted?: boolean }) => Promise<{ publicKey?: PkLike } | void>;
+  connect?: (opts?: {
+    onlyIfTrusted?: boolean;
+  }) => Promise<{ publicKey?: PkLike } | void>;
 };
 
 export type DetectedWallet = { id: string; name: string; provider: Injected };
@@ -15,13 +18,21 @@ export function detectWallets(): DetectedWallet[] {
   const out: DetectedWallet[] = [];
   const phantom = (w.phantom as { solana?: Injected } | undefined)?.solana;
   const sol = w.solana as Injected | undefined;
-  if (phantom?.connect) out.push({ id: "phantom", name: "Phantom", provider: phantom });
-  else if (sol?.connect) out.push({ id: "solana", name: sol.isPhantom ? "Phantom" : "Injected Solana", provider: sol });
+  if (phantom?.connect)
+    out.push({ id: "phantom", name: "Phantom", provider: phantom });
+  else if (sol?.connect)
+    out.push({
+      id: "solana",
+      name: sol.isPhantom ? "Phantom" : "Injected Solana",
+      provider: sol,
+    });
   const solflare = w.solflare as Injected | undefined;
-  if (solflare?.connect) out.push({ id: "solflare", name: "Solflare", provider: solflare });
-  const bp = (w.backpack as { solana?: Injected } | Injected | undefined);
+  if (solflare?.connect)
+    out.push({ id: "solflare", name: "Solflare", provider: solflare });
+  const bp = w.backpack as { solana?: Injected } | Injected | undefined;
   const bpp = (bp as { solana?: Injected })?.solana ?? (bp as Injected);
-  if (bpp?.connect) out.push({ id: "backpack", name: "Backpack", provider: bpp });
+  if (bpp?.connect)
+    out.push({ id: "backpack", name: "Backpack", provider: bpp });
   return out;
 }
 
@@ -41,26 +52,20 @@ type StdWallet = {
 };
 
 export function detectStandardWallets(): Promise<StdWallet[]> {
-  return new Promise((resolve) => {
-    const found: StdWallet[] = [];
-    const register = (...ws: StdWallet[]) => {
-      ws.forEach((x) => {
-        if (x.chains?.some((c) => c.startsWith("solana:")) && !found.find((f) => f.name === x.name)) found.push(x);
-      });
-      return () => {};
-    };
-    const api = { register };
-    try {
-      window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: api }));
-    } catch {
-      /* ignore */
-    }
-    setTimeout(() => resolve(found), 120);
-  });
+  return Promise.resolve(
+    getWallets()
+      .get()
+      .filter(
+        (w) =>
+          w.chains.some((c) => c.startsWith("solana:")) &&
+          w.features["standard:connect"],
+      ),
+  );
 }
 
 export async function readStandardKey(w: StdWallet): Promise<string> {
-  const c = w.features["standard:connect"] as { connect: () => Promise<{ accounts: { address: string }[] }> } | undefined;
+  const c = w.features["standard:connect"] as
+    { connect: () => Promise<{ accounts: { address: string }[] }> } | undefined;
   const r = c ? await c.connect() : { accounts: w.accounts };
   const a = r.accounts[0]?.address ?? w.accounts[0]?.address;
   if (!a) throw new Error("No account exposed");

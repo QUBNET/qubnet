@@ -187,7 +187,7 @@ export function classifyAccountLocal(
       owner,
       executable,
       lamports,
-      solBalance: Number((lamports / 1e9).toFixed(6)),
+      solBalance: lamports / 1e9,
       note: "Not a valid 32-byte Base58 Solana address.",
     };
   }
@@ -200,14 +200,14 @@ export function classifyAccountLocal(
       owner,
       executable,
       lamports,
-      solBalance: Number((lamports / 1e9).toFixed(6)),
+      solBalance: lamports / 1e9,
       note: `${SENTINEL_ADDRESSES[address]} — well-known protocol sentinel address.`,
     };
   }
 
   const raw = decodeBase58(address);
   const onCurve = isOnEd25519Curve(raw);
-  const solBalance = Number((lamports / 1e9).toFixed(6));
+  const solBalance = lamports / 1e9;
 
   if (!onCurve) {
     return {
@@ -290,11 +290,11 @@ export async function rpcCall<T>(
       signal: controller.signal,
     });
     if (!res.ok) {
-      throw new Error(`RPC HTTP ${res.status}: ${res.statusText}`);
+      throw new Error(`RPC HTTP ${res.status}`);
     }
     const json = (await res.json()) as RpcResponse<T>;
     if (json.error) {
-      throw new Error(`RPC error ${json.error.code}: ${json.error.message}`);
+      throw new Error(`RPC error ${json.error.code}`);
     }
     return json.result as T;
   } finally {
@@ -336,9 +336,11 @@ export async function classifyAddressWithOptionalLive(
 interface ParsedTokenAccountEntry {
   pubkey: string;
   account: {
+    owner?: string;
     data?: {
       parsed?: {
         info?: {
+          owner?: string;
           mint?: string;
           state?: string;
           delegate?: string;
@@ -360,16 +362,40 @@ function parseTokenAccounts(
   entries: ParsedTokenAccountEntry[],
   tokenProgram: "spl-token" | "token-2022",
   tokenProgramId: string,
+  address: string,
+  warnings: string[],
 ): TokenHolding[] {
   const holdings: TokenHolding[] = [];
+  if (!Array.isArray(entries)) {
+    warnings.push(`${tokenProgram} lookup failed: malformed account list.`);
+    return holdings;
+  }
   for (const item of entries) {
     const info = item.account?.data?.parsed?.info;
-    if (!info || !info.mint) continue;
-    const extensions = (info.extensions ?? [])
+    if (
+      !info?.mint ||
+      !info.tokenAmount?.amount ||
+      info.tokenAmount.decimals == null
+    ) {
+      warnings.push(
+        `${tokenProgram} balance unavailable for ${item.pubkey}: incomplete RPC data.`,
+      );
+      continue;
+    }
+    const extensions = (Array.isArray(info.extensions) ? info.extensions : [])
       .map((e) => e.extension)
       .filter((e): e is string => Boolean(e));
 
     const riskFlags: string[] = [];
+    if (
+      (item.account.owner && item.account.owner !== tokenProgramId) ||
+      (info.owner && info.owner !== address)
+    ) {
+      riskFlags.push("Token ownership mismatch");
+      warnings.push(
+        `Check ${item.pubkey}: token owner ${info.owner ?? "unknown"}, program ${item.account.owner ?? "unknown"} differ from requested ownership.`,
+      );
+    }
     if (info.delegate) {
       riskFlags.push("Active token delegate approval");
     }
@@ -392,7 +418,9 @@ function parseTokenAccounts(
       tokenProgramId,
       amountRaw: info.tokenAmount?.amount ?? "0",
       decimals: info.tokenAmount?.decimals ?? 0,
-      uiAmount: info.tokenAmount?.uiAmount ?? 0,
+      uiAmount:
+        info.tokenAmount.uiAmount ??
+        Number(info.tokenAmount.amount) / 10 ** info.tokenAmount.decimals,
       state: info.state ?? "initialized",
       delegate: info.delegate ?? null,
       delegatedAmountRaw: info.delegatedAmount?.amount ?? null,
@@ -402,6 +430,56 @@ function parseTokenAccounts(
     });
   }
   return holdings;
+}
+
+// Transfer hooks and permanent delegates live on the mint, not the holder account.
+async function enrichMints(
+  url: string,
+  holdings: TokenHolding[],
+  warnings: string[],
+) {
+  const mints = [
+    ...new Set(
+      holdings
+        .filter((h) => h.tokenProgram === "token-2022")
+        .map((h) => h.mint),
+    ),
+  ];
+  const extensions = new Map<string, string[]>();
+  for (let i = 0; i < mints.length; i += 100) {
+    const batch = mints.slice(i, i + 100);
+    try {
+      const { value } = await rpcCall<{
+        value: (ParsedTokenAccountEntry["account"] | null)[];
+      }>(url, "getMultipleAccounts", [batch, { encoding: "jsonParsed" }]);
+      batch.forEach((mint, j) => {
+        const account = value[j],
+          info = account?.data?.parsed?.info;
+        if (account?.owner !== TOKEN_2022_PROGRAM_ID || !info) return;
+        extensions.set(
+          mint,
+          (info.extensions ?? []).flatMap((e) =>
+            e.extension ? [e.extension] : [],
+          ),
+        );
+      });
+    } catch {
+      break;
+    }
+  }
+  if (extensions.size < mints.length)
+    warnings.push(
+      `Token-2022 mint metadata unavailable for ${mints.length - extensions.size} mint(s); extension checks incomplete.`,
+    );
+  for (const h of holdings) {
+    if (h.tokenProgram !== "token-2022") continue;
+    for (const ext of extensions.get(h.mint) ?? []) {
+      if (h.extensions.includes(ext)) continue;
+      h.extensions.push(ext);
+      if (RISKY_TOKEN_2022_EXTENSIONS.has(ext))
+        h.riskFlags.push(`Token-2022 extension: ${ext}`);
+    }
+  }
 }
 
 interface RawSignatureInfo {
@@ -433,6 +511,7 @@ interface RawParsedTx {
         | string
         | {
             pubkey: string;
+            source?: string;
             signer?: boolean;
             writable?: boolean;
           }
@@ -459,7 +538,10 @@ async function inspectProgramUpgradeability(
 
   for (const pid of programIds) {
     const known = KNOWN_PROGRAMS[pid];
-    if (known?.nativeImmutable) {
+    if (
+      known?.nativeImmutable &&
+      (known.category === "system" || known.category === "compute")
+    ) {
       result.set(pid, {
         isUpgradeable: false,
         upgradeAuthority: null,
@@ -473,117 +555,136 @@ async function inspectProgramUpgradeability(
 
   if (toCheck.length === 0) return result;
 
-  try {
-    const batch = toCheck.slice(0, 50);
-    const resp = await rpcCall<{
-      value: Array<{
-        owner: string;
-        executable: boolean;
-        data: [string, string];
-      } | null>;
-    }>(rpcUrl, "getMultipleAccounts", [batch, { encoding: "base64" }]);
-
-    const programDataMap = new Map<string, string>(); // programId -> programDataAddress
-    const programDataAddrs: string[] = [];
-
-    for (let i = 0; i < batch.length; i++) {
-      const pid = batch[i];
-      const acct = resp?.value?.[i];
-      if (!acct) {
-        result.set(pid, {
-          isUpgradeable: null,
-          upgradeAuthority: null,
-          upgradeAuthorityOnCurve: null,
-          isImmutable: null,
-        });
-        continue;
-      }
-      if (acct.owner !== BPF_UPGRADEABLE_LOADER_ID) {
-        result.set(pid, {
-          isUpgradeable: false,
-          upgradeAuthority: null,
-          upgradeAuthorityOnCurve: null,
-          isImmutable: true,
-        });
-        continue;
-      }
-
-      const buf = Buffer.from(acct.data[0], "base64");
-      // BPF Upgradeable Loader Program account: 4-byte enum tag == 2, followed by 32-byte programdata pubkey
-      if (buf.length >= 36 && buf.readUInt32LE(0) === 2) {
-        const pdAddr = encodeBase58(new Uint8Array(buf.subarray(4, 36)));
-        programDataMap.set(pid, pdAddr);
-        programDataAddrs.push(pdAddr);
-      } else {
-        result.set(pid, {
-          isUpgradeable: null,
-          upgradeAuthority: null,
-          upgradeAuthorityOnCurve: null,
-          isImmutable: null,
-        });
-      }
-    }
-
-    if (programDataAddrs.length > 0) {
-      const pdResp = await rpcCall<{
-        value: Array<{ data: [string, string] } | null>;
+  for (let start = 0; start < toCheck.length; start += 50) {
+    try {
+      const batch = toCheck.slice(start, start + 50);
+      const resp = await rpcCall<{
+        value: Array<{
+          owner: string;
+          executable: boolean;
+          data: [string, string];
+        } | null>;
       }>(rpcUrl, "getMultipleAccounts", [
-        programDataAddrs,
-        { encoding: "base64" },
+        batch,
+        { encoding: "base64", dataSlice: { offset: 0, length: 36 } },
       ]);
 
-      const pdInfoByAddr = new Map<string, ProgramUpgradeability>();
-      for (let i = 0; i < programDataAddrs.length; i++) {
-        const pdAddr = programDataAddrs[i];
-        const pdAcct = pdResp?.value?.[i];
-        if (!pdAcct) continue;
-        const buf = Buffer.from(pdAcct.data[0], "base64");
-        // ProgramData account: [0..4] tag=3, [4..12] slot u64, [12] option tag (0=None/immutable, 1=Some), [13..45] authority pubkey
-        if (buf.length >= 13 && buf.readUInt32LE(0) === 3) {
-          const hasAuthority = buf[12] === 1;
-          if (hasAuthority && buf.length >= 45) {
-            const authority = encodeBase58(
-              new Uint8Array(buf.subarray(13, 45)),
-            );
-            const authOnCurve = isOnEd25519Curve(
-              new Uint8Array(buf.subarray(13, 45)),
-            );
-            pdInfoByAddr.set(pdAddr, {
-              isUpgradeable: true,
-              upgradeAuthority: authority,
-              upgradeAuthorityOnCurve: authOnCurve,
-              isImmutable: false,
-            });
-          } else {
-            pdInfoByAddr.set(pdAddr, {
-              isUpgradeable: false,
-              upgradeAuthority: null,
-              upgradeAuthorityOnCurve: null,
-              isImmutable: true,
-            });
-          }
-        }
-      }
+      const programDataMap = new Map<string, string>(); // programId -> programDataAddress
+      const programDataAddrs: string[] = [];
 
-      for (const [pid, pdAddr] of programDataMap.entries()) {
-        const parsed = pdInfoByAddr.get(pdAddr);
-        result.set(
-          pid,
-          parsed ?? {
+      for (let i = 0; i < batch.length; i++) {
+        const pid = batch[i];
+        const acct = resp?.value?.[i];
+        if (!acct?.executable) {
+          result.set(pid, {
             isUpgradeable: null,
             upgradeAuthority: null,
             upgradeAuthorityOnCurve: null,
             isImmutable: null,
-          },
-        );
-      }
-    }
-  } catch (err) {
-    warnings.push(
-      `Program upgradeability inspection was partially skipped: ${err instanceof Error ? err.message : "RPC error"}`,
-    );
-  }
+          });
+          continue;
+        }
+        if (acct.owner !== BPF_UPGRADEABLE_LOADER_ID) {
+          if (
+            ![
+              "NativeLoader1111111111111111111111111111111",
+              "BPFLoader2111111111111111111111111111111111",
+              "BPFLoader1111111111111111111111111111111111",
+            ].includes(acct.owner)
+          )
+            continue;
+          result.set(pid, {
+            isUpgradeable: false,
+            upgradeAuthority: null,
+            upgradeAuthorityOnCurve: null,
+            isImmutable: true,
+          });
+          continue;
+        }
 
+        const buf = Buffer.from(acct.data[0], "base64");
+        // BPF Upgradeable Loader Program account: 4-byte enum tag == 2, followed by 32-byte programdata pubkey
+        if (buf.length >= 36 && buf.readUInt32LE(0) === 2) {
+          const pdAddr = encodeBase58(new Uint8Array(buf.subarray(4, 36)));
+          programDataMap.set(pid, pdAddr);
+          programDataAddrs.push(pdAddr);
+        } else {
+          result.set(pid, {
+            isUpgradeable: null,
+            upgradeAuthority: null,
+            upgradeAuthorityOnCurve: null,
+            isImmutable: null,
+          });
+        }
+      }
+
+      if (programDataAddrs.length > 0) {
+        const pdResp = await rpcCall<{
+          value: Array<{ owner: string; data: [string, string] } | null>;
+        }>(rpcUrl, "getMultipleAccounts", [
+          programDataAddrs,
+          { encoding: "base64", dataSlice: { offset: 0, length: 45 } },
+        ]);
+
+        const pdInfoByAddr = new Map<string, ProgramUpgradeability>();
+        for (let i = 0; i < programDataAddrs.length; i++) {
+          const pdAddr = programDataAddrs[i];
+          const pdAcct = pdResp?.value?.[i];
+          if (pdAcct?.owner !== BPF_UPGRADEABLE_LOADER_ID) continue;
+          const buf = Buffer.from(pdAcct.data[0], "base64");
+          // ProgramData account: [0..4] tag=3, [4..12] slot u64, [12] option tag (0=None/immutable, 1=Some), [13..45] authority pubkey
+          if (buf.length >= 13 && buf.readUInt32LE(0) === 3) {
+            const hasAuthority = buf[12] === 1;
+            if (hasAuthority && buf.length >= 45) {
+              const authority = encodeBase58(
+                new Uint8Array(buf.subarray(13, 45)),
+              );
+              const authOnCurve = isOnEd25519Curve(
+                new Uint8Array(buf.subarray(13, 45)),
+              );
+              pdInfoByAddr.set(pdAddr, {
+                isUpgradeable: true,
+                upgradeAuthority: authority,
+                upgradeAuthorityOnCurve: authOnCurve,
+                isImmutable: false,
+              });
+            } else if (buf[12] === 0) {
+              pdInfoByAddr.set(pdAddr, {
+                isUpgradeable: false,
+                upgradeAuthority: null,
+                upgradeAuthorityOnCurve: null,
+                isImmutable: true,
+              });
+            }
+          }
+        }
+
+        for (const [pid, pdAddr] of programDataMap.entries()) {
+          const parsed = pdInfoByAddr.get(pdAddr);
+          result.set(
+            pid,
+            parsed ?? {
+              isUpgradeable: null,
+              upgradeAuthority: null,
+              upgradeAuthorityOnCurve: null,
+              isImmutable: null,
+            },
+          );
+        }
+      }
+    } catch (err) {
+      warnings.push(
+        `Program upgradeability inspection was partially skipped: ${err instanceof Error ? err.message : "RPC error"}`,
+      );
+    }
+  }
+  const unknown = toCheck.filter(
+    (id) => result.get(id)?.isImmutable == null,
+  ).length;
+  if (unknown)
+    warnings.push(
+      `Upgrade status unavailable for ${unknown} program(s). Unknown does not mean immutable.`,
+    );
   return result;
 }
 
@@ -651,8 +752,46 @@ function buildSecurityAnalysis(
     });
   }
 
+  if (
+    wallet.owner &&
+    wallet.owner !== SYSTEM_PROGRAM_ID &&
+    wallet.onCurve &&
+    !wallet.executable
+  ) {
+    findings.push({
+      id: "wallet-owner",
+      scope: "wallet",
+      severity: "info",
+      title: "Program-owned address, not a standard system wallet",
+      description:
+        "An on-curve address alone does not establish control of program-owned funds.",
+      affectedAddress: wallet.address,
+      affectedLabel: "Account owner",
+      evidence: `Program owner: ${wallet.owner}`,
+      standardRef: "Solana account ownership",
+      recommendation:
+        "Confirm the expected owner and review its authorization policy.",
+    });
+  }
   // 2. Token delegate & close authority & Token-2022 extension risks
   for (const h of holdings) {
+    if (h.riskFlags.includes("Token ownership mismatch")) {
+      penalty += 10;
+      findings.push({
+        id: `owner-${h.tokenAccount}`,
+        scope: "token",
+        severity: "high",
+        title: "Unexpected token account ownership",
+        description:
+          "The RPC response does not match the requested wallet or token program. Do not rely on this balance until confirmed.",
+        affectedAddress: h.tokenAccount,
+        affectedLabel: h.tokenProgram,
+        evidence: `Expected token owner ${wallet.address} and program ${h.tokenProgramId}. See coverage for observed values.`,
+        standardRef: "SPL Token ownership",
+        recommendation:
+          "Confirm account ownership with a trusted RPC and compare the mint and program with your own records.",
+      });
+    }
     if (h.delegate) {
       penalty += 12;
       findings.push({
@@ -713,6 +852,22 @@ function buildSecurityAnalysis(
 
   // 3. Connected & CPI program vulnerabilities (upgrade authority, on-curve upgrade authority, high failure rate)
   for (const prog of programs) {
+    if (prog.cpiCount >= 3 || prog.invocationCount >= 10) {
+      findings.push({
+        id: `dependency-${prog.programId}`,
+        scope: "program",
+        severity: "info",
+        title: `Frequent program dependency: ${prog.label}`,
+        description:
+          "Repeated program use is a dependency, not evidence of compromise.",
+        affectedAddress: prog.programId,
+        affectedLabel: prog.label,
+        evidence: `${prog.directCount} direct and ${prog.cpiCount} CPI transaction appearances.`,
+        standardRef: "Solana CPI",
+        recommendation:
+          "Check that this dependency is expected and review its change controls before granting ongoing approvals.",
+      });
+    }
     if (prog.isUpgradeable === true) {
       if (prog.upgradeAuthorityOnCurve === true) {
         penalty += 16;
@@ -749,7 +904,10 @@ function buildSecurityAnalysis(
       }
     }
 
-    if (prog.failedCount >= 2 && prog.failedCount / Math.max(prog.invocationCount, 1) >= 0.4) {
+    if (
+      prog.failedCount >= 2 &&
+      prog.failedCount / Math.max(prog.invocationCount, 1) >= 0.4
+    ) {
       penalty += 5;
       findings.push({
         id: `prog-fail-rate-${prog.programId.slice(0, 8)}`,
@@ -819,7 +977,8 @@ function buildSecurityAnalysis(
       description:
         "This account is owned by Solana's native consensus/staking layer. Its authority keys and validator vote path fall under Solana's Phase 2 Quantumglow migration (BLS12-381 to hash-based Ax, targeted end of 2027).",
       affectedAddress: wallet.address,
-      affectedLabel: wallet.owner === VOTE_PROGRAM_ID ? "Vote Account" : "Stake Account",
+      affectedLabel:
+        wallet.owner === VOTE_PROGRAM_ID ? "Vote Account" : "Stake Account",
       evidence: `Account owner is ${wallet.owner}.`,
       standardRef: "Solana Quantumglow Roadmap",
       recommendation:
@@ -865,10 +1024,10 @@ function buildSecurityAnalysis(
     affectedAddress: null,
     affectedLabel: `${onCurveCount} on-curve account(s) in scan`,
     evidence:
-      "arXiv:2612.13694 models ~21 s networked recovery for secp256k1 on hypothetical fast-clock hardware; Google/Oratomic 2026 papers shifted Anza's 5-year ECDLP-256 risk to 3-5%; Anthropic's Nov 30, 2026 lattice result motivates multi-scheme agility (lattice + hash-based).",
-    standardRef: "NIST FIPS 204 / 205 / 206 / SP 800-208 / Solana PQ Roadmap",
+      "arXiv:2612.13694 models ~21 s for secp256k1 only on hypothetical fast-clock fault-tolerant hardware. Curve25519/Ed25519: qualitative comparison with cofactor-8 handling, no separate timing.",
+    standardRef: "NIST FIPS 203 / 204 / 205 / SP 800-208",
     recommendation:
-      "Confirm whether this wallet is seed-derived (eligible for Ed25519-PoKoS recovery) vs. raw-imported, and plan multi-scheme PQ Key Registry registration (Falcon-512 / ML-DSA-44 + SLH-DSA-128s) in Q1 2027.",
+      "Review audited ML-DSA signing (FIPS 204). SLH-DSA (FIPS 205) exceeds v1. XMSS/LMS (SP 800-208) require rollback-safe state and no leaf reuse. ML-KEM (FIPS 203) is key establishment, not signing. Unaudited implementations are not production-ready.",
   });
 
   const severityOrder: Record<string, number> = {
@@ -939,7 +1098,13 @@ function buildActivitySeries(
       : "Unknown";
     let bucket = byDay.get(day);
     if (!bucket) {
-      bucket = { date: day, total: 0, success: 0, failed: 0, cpiInvocations: 0 };
+      bucket = {
+        date: day,
+        total: 0,
+        success: 0,
+        failed: 0,
+        cpiInvocations: 0,
+      };
       byDay.set(day, bucket);
     }
     bucket.total++;
@@ -953,16 +1118,35 @@ function buildActivitySeries(
 }
 
 type PolicyAccount = Parameters<typeof readPolicy>[1];
-function loadPolicy(url:string,address:string,account:PolicyAccount){
-  return readPolicy(address,account,async keys=>(await rpcCall<{value:PolicyAccount[]}>(url,'getMultipleAccounts',[keys,{encoding:'base64',dataSlice:{offset:0,length:111}}])).value,decodeVectorAccountHeader);
+function loadPolicy(url: string, address: string, account: PolicyAccount) {
+  return readPolicy(
+    address,
+    account,
+    async (keys) =>
+      (
+        await rpcCall<{ value: PolicyAccount[] }>(url, "getMultipleAccounts", [
+          keys,
+          { encoding: "base64", dataSlice: { offset: 0, length: 111 } },
+        ])
+      ).value,
+    decodeVectorAccountHeader,
+  );
 }
 
-export async function linkedPolicy(input:SquadsInput){
-  if(vaultAddress(input.address,input.index)!==input.authority) throw Error('Invalid link: the derived vault does not match this upgrade authority.');
-  const url=resolveRpcUrl(input.network,input.rpcUrl);
-  const {value}=await rpcCall<{value:PolicyAccount}>(url,'getAccountInfo',[input.address,{encoding:'base64'}]);
-  const policy=await loadPolicy(url,input.address,value);
-  if(!policy) throw Error('Invalid Squads v4 multisig account on this network.');
+export async function linkedPolicy(input: SquadsInput) {
+  if (vaultAddress(input.address, input.index) !== input.authority)
+    throw Error(
+      "Invalid link: the derived vault does not match this upgrade authority.",
+    );
+  const url = resolveRpcUrl(input.network, input.rpcUrl);
+  const { value } = await rpcCall<{ value: PolicyAccount }>(
+    url,
+    "getAccountInfo",
+    [input.address, { encoding: "base64" }],
+  );
+  const policy = await loadPolicy(url, input.address, value);
+  if (!policy)
+    throw Error("Invalid Squads v4 multisig account on this network.");
   return policy;
 }
 
@@ -971,7 +1155,9 @@ export async function scanWalletLive(
 ): Promise<WalletScanResponse> {
   const address = req.address.trim();
   if (!isValidSolanaAddress(address)) {
-    throw new Error("Invalid Solana Base58 address (expected 32 decoded bytes)");
+    throw new Error(
+      "Invalid Solana Base58 address (expected 32 decoded bytes)",
+    );
   }
 
   const rpcUrl = resolveRpcUrl(req.network, req.rpcUrl);
@@ -997,8 +1183,12 @@ export async function scanWalletLive(
     }>(rpcUrl, "getAccountInfo", [address, { encoding: "base64" }]),
     rpcCall<{ value: ParsedTokenAccountEntry[] }>(
       rpcUrl,
-      "getParsedTokenAccountsByOwner",
-      [address, { programId: SPL_TOKEN_PROGRAM_ID }, { encoding: "jsonParsed" }],
+      "getTokenAccountsByOwner",
+      [
+        address,
+        { programId: SPL_TOKEN_PROGRAM_ID },
+        { encoding: "jsonParsed" },
+      ],
     ).catch((err) => {
       warnings.push(
         `SPL Token lookup failed: ${err instanceof Error ? err.message : "RPC error"}`,
@@ -1007,7 +1197,7 @@ export async function scanWalletLive(
     }),
     rpcCall<{ value: ParsedTokenAccountEntry[] }>(
       rpcUrl,
-      "getParsedTokenAccountsByOwner",
+      "getTokenAccountsByOwner",
       [
         address,
         { programId: TOKEN_2022_PROGRAM_ID },
@@ -1022,9 +1212,22 @@ export async function scanWalletLive(
     rpcCall<RawSignatureInfo[]>(rpcUrl, "getSignaturesForAddress", [
       address,
       sigParams,
-    ]),
+    ]).catch((err) => {
+      if (req.beforeSignature)
+        throw Error("RPC could not load older signatures. Retry this page.");
+      warnings.push(
+        `Transaction history unavailable${String(err).includes("429") ? " (rate limited, HTTP 429)" : ""}. Retry this scan.`,
+      );
+      return [] as RawSignatureInfo[];
+    }),
   ]);
 
+  if (!acctInfo || acctInfo.value === undefined)
+    throw Error("Wallet account lookup unavailable.");
+  if (!acctInfo.value)
+    warnings.push(
+      "No current account returned for this address. Check the selected network.",
+    );
   const wallet = acctInfo?.value
     ? classifyAccountLocal(
         address,
@@ -1034,20 +1237,29 @@ export async function scanWalletLive(
       )
     : classifyAccountLocal(address, 0, null, false);
 
+  if (!splTokensRes?.value || !token2022Res?.value)
+    warnings.push("Token lookup failed: incomplete RPC response.");
   const holdings: TokenHolding[] = [
     ...parseTokenAccounts(
       splTokensRes?.value ?? [],
       "spl-token",
       SPL_TOKEN_PROGRAM_ID,
+      address,
+      warnings,
     ),
     ...parseTokenAccounts(
       token2022Res?.value ?? [],
       "token-2022",
       TOKEN_2022_PROGRAM_ID,
+      address,
+      warnings,
     ),
   ];
 
-  const allSigs = Array.isArray(sigsRes) ? sigsRes : [];
+  await enrichMints(rpcUrl, holdings, warnings);
+  if (!Array.isArray(sigsRes))
+    throw Error("RPC returned invalid signature history");
+  const allSigs = sigsRes;
   const hasMoreHistory = allSigs.length > maxTransactions;
   const pageSigs = allSigs.slice(0, maxTransactions);
   const nextBeforeSignature =
@@ -1096,7 +1308,16 @@ export async function scanWalletLive(
         continue;
       }
 
-      const isFailed = Boolean(tx.meta?.err);
+      if (!tx.meta || !tx.transaction?.message?.accountKeys) {
+        transactionsFailedToFetch++;
+        continue;
+      }
+      if (
+        tx.meta.innerInstructions == null &&
+        !warnings.includes("CPI details unavailable for some transactions.")
+      )
+        warnings.push("CPI details unavailable for some transactions.");
+      const isFailed = Boolean(tx.meta.err ?? sigInfo.err);
       const directSet = new Set<string>();
       const cpiSet = new Set<string>();
 
@@ -1135,9 +1356,17 @@ export async function scanWalletLive(
       }
 
       const staticKeys = tx.transaction?.message?.accountKeys ?? [];
+      const loaded = new Set<string>([
+        ...(tx.meta.loadedAddresses?.writable ?? []),
+        ...(tx.meta.loadedAddresses?.readonly ?? []),
+      ]);
+      const touched = new Set<string>();
       for (const k of staticKeys) {
         const pubkey = typeof k === "string" ? k : k.pubkey;
-        if (!pubkey) continue;
+        if (typeof k !== "string" && k.source === "lookupTable")
+          loaded.add(pubkey);
+        if (!pubkey || touched.has(pubkey)) continue;
+        touched.add(pubkey);
         const cur = accountStats.get(pubkey) ?? {
           touchCount: 0,
           signerCount: 0,
@@ -1152,6 +1381,8 @@ export async function scanWalletLive(
       const loadedW = tx.meta?.loadedAddresses?.writable ?? [];
       const loadedR = tx.meta?.loadedAddresses?.readonly ?? [];
       for (const pubkey of loadedW) {
+        if (touched.has(pubkey)) continue;
+        touched.add(pubkey);
         const cur = accountStats.get(pubkey) ?? {
           touchCount: 0,
           signerCount: 0,
@@ -1162,6 +1393,8 @@ export async function scanWalletLive(
         accountStats.set(pubkey, cur);
       }
       for (const pubkey of loadedR) {
+        if (touched.has(pubkey)) continue;
+        touched.add(pubkey);
         const cur = accountStats.get(pubkey) ?? {
           touchCount: 0,
           signerCount: 0,
@@ -1178,8 +1411,8 @@ export async function scanWalletLive(
         status: isFailed ? "failed" : "success",
         feeLamports: tx.meta?.fee ?? 0,
         version: tx.version !== undefined ? String(tx.version) : "legacy",
-        accountKeysCount: staticKeys.length,
-        loadedAddressesCount: loadedW.length + loadedR.length,
+        accountKeysCount: touched.size,
+        loadedAddressesCount: loaded.size,
         directProgramIds: Array.from(directSet),
         cpiProgramIds: Array.from(cpiSet),
         errorMessage: isFailed ? JSON.stringify(tx.meta?.err) : null,
@@ -1190,9 +1423,14 @@ export async function scanWalletLive(
       warnings.push(
         "The configured RPC rate-limited transaction detail lookups (HTTP 429). Partial transaction coverage is shown; retry or use a dedicated RPC URL for deeper scans.",
       );
+      transactionsFailedToFetch += pageSigs.length - i - chunk.length;
       break;
     }
   }
+  if (transactionsFailedToFetch)
+    warnings.push(
+      `${transactionsFailedToFetch} transaction details missing or skipped. Activity and findings cover fetched details only.`,
+    );
 
   // 3. Inspect upgradeability of interacted programs
   const programIds = Array.from(programStats.keys());
@@ -1255,13 +1493,42 @@ export async function scanWalletLive(
     })
     .sort((a, b) => b.invocationCount - a.invocationCount);
 
-  // 4. Classify touched accounts (offline curve check for all; wallet lamports known)
+  // 4. Fetch current touched-account metadata without downloading account payloads.
+  const metadata = new Map<string, { owner: string; lamports: number }>();
+  const keys = [...accountStats.keys()].filter((k) => k !== address);
+  for (let i = 0; i < keys.length; i += 100) {
+    const batch = keys.slice(i, i + 100);
+    try {
+      const { value } = await rpcCall<{
+        value: ({ owner: string; lamports: number } | null)[];
+      }>(rpcUrl, "getMultipleAccounts", [
+        batch,
+        { encoding: "base64", dataSlice: { offset: 0, length: 0 } },
+      ]);
+      batch.forEach((k, j) => {
+        const row = value[j];
+        if (row) metadata.set(k, row);
+      });
+    } catch {
+      break;
+    }
+  }
+  if (metadata.size < keys.length)
+    warnings.push(
+      `Current owner and balance unavailable for ${keys.length - metadata.size} touched account(s), including closed accounts.`,
+    );
   const accounts: TouchedAccount[] = Array.from(accountStats.entries())
     .map(([addr, st]) => {
       const isWallet = addr === address;
+      const data = metadata.get(addr);
       const cls = isWallet
         ? wallet
-        : classifyAccountLocal(addr, 0, null, false);
+        : classifyAccountLocal(
+            addr,
+            data?.lamports ?? 0,
+            data?.owner ?? null,
+            false,
+          );
       const exposure: ExposureClass = isWallet
         ? wallet.exposure
         : cls.exposure === "ON_CURVE_EMPTY"
@@ -1271,16 +1538,18 @@ export async function scanWalletLive(
         address: addr,
         onCurve: cls.onCurve,
         exposure,
-        owner: isWallet ? wallet.owner : null,
-        lamports: isWallet ? wallet.lamports : null,
+        owner: isWallet ? wallet.owner : (data?.owner ?? null),
+        lamports: isWallet ? wallet.lamports : (data?.lamports ?? null),
         touchCount: st.touchCount,
         signerCount: st.signerCount,
         writableCount: st.writableCount,
-        note: cls.note,
+        note:
+          !isWallet && !data
+            ? "Current account state unavailable; curve classification only."
+            : cls.note,
       };
     })
-    .sort((a, b) => b.touchCount - a.touchCount)
-    .slice(0, 120);
+    .sort((a, b) => b.touchCount - a.touchCount);
 
   const blockTimes = pageSigs
     .map((s) => s.blockTime)
@@ -1289,8 +1558,14 @@ export async function scanWalletLive(
   const { findings, overallRiskLevel, pqcReadinessScore } =
     buildSecurityAnalysis(wallet, holdings, programs, accounts, transactions);
 
-  const squads = acctInfo?.value?.owner===SQUADS ? await loadPolicy(rpcUrl,address,acctInfo.value) : null;
-  if(acctInfo?.value?.owner===SQUADS && !squads) warnings.push('Squads-owned account is not a recognized v4 multisig. Voting policy unavailable.');
+  const squads =
+    acctInfo?.value?.owner === SQUADS
+      ? await loadPolicy(rpcUrl, address, acctInfo.value)
+      : null;
+  if (acctInfo?.value?.owner === SQUADS && !squads)
+    warnings.push(
+      "Squads-owned account is not a recognized v4 multisig. Voting policy unavailable.",
+    );
   // If the scanned address is a Blueshift Vector account, decode its active scheme header
   if (wallet.owner === VECTOR_PROGRAM_ID && acctInfo?.value?.data?.[0]) {
     const vec = decodeVectorAccountHeader(acctInfo.value.data[0]);
@@ -1318,7 +1593,9 @@ export async function scanWalletLive(
 
   const summary = buildSummary(
     findings,
-    overallRiskLevel,
+    overallRiskLevel === "low" && findings.some((f) => f.severity === "medium")
+      ? "medium"
+      : overallRiskLevel,
     pqcReadinessScore,
     accounts,
     programs,
@@ -1332,7 +1609,7 @@ export async function scanWalletLive(
     network: req.network,
     rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
     wallet,
-    ...(squads ? {squads} : {}),
+    ...(squads ? { squads } : {}),
     holdings,
     coverage: {
       signaturesScanned: pageSigs.length,
@@ -1505,7 +1782,7 @@ export async function inspectProgramsLive(
     }
 
     const pdAddr = programDataByPid.get(pid) ?? null;
-    const pd = pdAddr ? pdDetails.get(pdAddr) ?? null : null;
+    const pd = pdAddr ? (pdDetails.get(pdAddr) ?? null) : null;
 
     let isUpgradeable: boolean | null = pd ? pd.isUpgradeable : false;
     let isImmutable: boolean | null = pd ? pd.isImmutable : true;

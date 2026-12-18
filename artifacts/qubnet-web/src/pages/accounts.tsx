@@ -75,6 +75,7 @@ export default function Accounts() {
         </div>
       ) : (
         <>
+          {r.coverage.warnings.filter(w=>/token/i.test(w)).map(w=><p key={w} className="text-xs text-primary" role="status">{w}</p>)}
           <Panel kicker="H" title={`Holdings · ${r.holdings.length + 1}`} testId="panel-holdings">
             <div className="-m-3.5 overflow-x-auto">
               <table className="w-full text-[12px]">
@@ -88,7 +89,7 @@ export default function Accounts() {
                     <tr key={h.tokenAccount} data-testid={`row-holding-${h.tokenAccount.slice(0, 8)}`} className="hover:bg-muted/40 align-top">
                       <td className="px-3 py-2"><Addr value={h.mint} n={6} /><div className="font-mono text-[10px] text-muted-foreground">acct {h.tokenAccount.slice(0, 8)}… · {h.state}</div></td>
                       <td className="px-3 py-2"><Tag tone={h.tokenProgram === "token-2022" ? "primary" : "muted"}>{h.tokenProgram}</Tag></td>
-                      <td className="px-3 py-2 text-right font-mono">{fmtNum(h.uiAmount, h.decimals)}<div className="text-[10px] text-muted-foreground">{h.decimals} dp</div></td>
+                      <td className="px-3 py-2 text-right font-mono">{fmtNum(h.uiAmount, Math.min(20,h.decimals))}<div className="text-[10px] text-muted-foreground">{h.amountRaw} raw · {h.decimals} dp</div></td>
                       <td className="px-3 py-2">{h.delegate ? <div><Addr value={h.delegate} /><div className="font-mono text-[10px]" style={{ color: sevVar("high") }}>raw {h.delegatedAmountRaw}</div></div> : <span className="text-muted-foreground">—</span>}</td>
                       <td className="px-3 py-2"><Addr value={h.closeAuthority} /></td>
                       <td className="px-3 py-2"><div className="flex flex-wrap gap-1">{h.extensions.length ? h.extensions.map((x) => <Tag key={x}>{x}</Tag>) : <span className="text-muted-foreground">—</span>}</div></td>
@@ -110,18 +111,18 @@ export default function Accounts() {
                 <div style={{ flex: r.summary.offCurvePdasTouched || 0.001, background: sevVar("low") }} title="off-curve PDA" />
               </div>
               <div className="flex gap-4 font-mono text-[10px] text-muted-foreground mb-2">
-                <span><b style={{ color: sevVar("high") }}>{r.summary.onCurveAccountsTouched}</b> on-curve (key-backed)</span>
-                <span><b style={{ color: sevVar("low") }}>{r.summary.offCurvePdasTouched}</b> off-curve PDA (no private key)</span>
+                <span><b style={{ color: sevVar("high") }}>{r.summary.onCurveAccountsTouched}</b> on-curve</span>
+                <span><b style={{ color: sevVar("low") }}>{r.summary.offCurvePdasTouched}</b> off-curve</span>
               </div>
               {accts.length === 0 ? <Empty icon={<Users className="h-4 w-4" />} title="No accounts" body="No accounts match this exposure class." /> : (
                 <div className="-mx-3.5 -mb-3.5 overflow-x-auto max-h-[440px]">
                   <table className="w-full text-[12px]">
-                    <thead className="sticky top-0 bg-card border-b border-border"><tr><Th>Address</Th><Th>Exposure</Th><Th className="text-right">Touch</Th><Th className="text-right">Signer</Th><Th className="text-right">Write</Th><Th className="text-right">Lamports</Th></tr></thead>
+                    <thead className="sticky top-0 bg-card border-b border-border"><tr><Th>Address</Th><Th>Exposure</Th><Th>Owner</Th><Th className="text-right">Touch</Th><Th className="text-right">Signer</Th><Th className="text-right">Write</Th><Th className="text-right">Lamports</Th></tr></thead>
                     <tbody className="divide-y divide-border">
                       {accts.map((a) => (
                         <tr key={a.address} data-testid={`row-account-${a.address.slice(0, 8)}`} className="hover:bg-muted/40" title={a.note}>
                           <td className="px-3 py-1.5"><Addr value={a.address} n={6} /></td>
-                          <td className="px-3"><span className={cn("inline-flex items-center gap-1.5 font-mono text-[11px]")}><span className="h-1.5 w-1.5 rounded-full" style={{ background: sevVar(exposureTone(a.exposure) as "high") }} />{EXPOSURE_LABEL[a.exposure]}</span></td>
+                          <td className="px-3"><span className={cn("inline-flex items-center gap-1.5 font-mono text-[11px]")}><span className="h-1.5 w-1.5 rounded-full" style={{ background: sevVar(exposureTone(a.exposure) as "high") }} />{a.lamports==null&&a.onCurve?"On-curve · balance unknown":EXPOSURE_LABEL[a.exposure]}</span></td><td className="px-3"><Addr value={a.owner}/></td>
                           <td className="px-3 text-right font-mono">{a.touchCount}</td>
                           <td className="px-3 text-right font-mono">{a.signerCount}</td>
                           <td className="px-3 text-right font-mono">{a.writableCount}</td>

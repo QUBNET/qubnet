@@ -13,14 +13,14 @@ export function buildPqcAssessment(): PqcAssessment {
       pdaOffCurveProtection:
         "Solana Program Derived Addresses (PDAs) are constructed to be off the Ed25519 curve and have no private key. Shor's algorithm cannot recover a PDA private key; PDA security depends instead on the owning program's authorization logic and upgrade authority.",
       arxiv261213694Summary:
-        "Khattar et al. (arXiv:2612.13694, Dec 2026) show that priming a networked fleet of fault-tolerant quantum computers splits Shor's discrete-log computation into a reusable pre-key phase and a single windowed point addition post-key phase. Their numerical ~21-second estimate is calculated specifically for secp256k1. Complementary 2026 papers from Google Quantum (Babbush et al., <500k superconducting physical qubits) and Oratomic (Cain et al., 10k-26k neutral-atom physical qubits) shifted Anza's 5-year ECDLP-256 risk estimate to 3-5%.",
+        "Khattar et al. (arXiv:2612.13694) estimate ~21 seconds for networked secp256k1 recovery only, assuming hypothetical fast-clock fault-tolerant hardware. This is not an experimental result.",
       secp256k1RecoverySeconds: 21,
       secp256k1QuantumMachines: 13,
       secp256k1ClassicalMachines: 37,
       ed25519EstimateStatus:
-        "Qualitatively expected to have comparable complexity to secp256k1 (with cofactor-8 handling), but no Ed25519-specific recovery time is calculated in arXiv:2612.13694. Because Solana wallet addresses are raw Ed25519 public keys exposed at rest, migration cannot wait for an on-spend window. Seed-derived Ed25519 wallets retain a post-Q-day recovery path via Ed25519-PoKoS (~400 kB ZK proof over SHA-512), whereas non-seed imported keys do not.",
+        "Curve25519/Ed25519 performance is expected to be qualitatively similar with cofactor-8 handling. The paper provides no Ed25519-specific recovery time. Standard Solana wallet addresses expose the public key at rest.",
       hardwareCaveat:
-        "All estimates assume hypothetical fault-tolerant quantum computers that do not exist today (largest Shor factorization on hardware remains 21). They motivate proactive migration and cryptographic agility, not claims of an active exploit.",
+        "No such fault-tolerant network has been demonstrated. These estimates inform migration planning, not a current compromise.",
     },
     standards: [
       {

@@ -3,7 +3,7 @@ import { useGetPqcStandards, getGetPqcStandardsQueryKey } from "@workspace/api-c
 import { Panel, Tag, PageSkeleton, ErrorBox, Th } from "@/components/bits";
 import { sevVar } from "@/lib/format";
 
-const isAudited = (s: string) => /audited|production|validated|cmvp/i.test(s) && !/unaudited|not audited|teaching/i.test(s);
+const isAudited = (s: string) => /independently audited|cmvp validated/i.test(s) && !/unaudited|not audited|teaching|not independently audited/i.test(s);
 
 export default function Standards() {
   const q = useGetPqcStandards({ query: { queryKey: getGetPqcStandardsQueryKey(), staleTime: Infinity } });
@@ -92,7 +92,7 @@ export default function Standards() {
               <Clock className="h-4 w-4 shrink-0 mt-0.5" style={{ color: sevVar("medium") }} />
               <div><b>The ~{c.secp256k1RecoverySeconds}-second figure is for secp256k1</b>, networked, on hypothetical fast-clock fault-tolerant quantum hardware. {c.hardwareCaveat}</div>
             </div>
-            <div><span className="font-mono text-[10px] uppercase text-muted-foreground">Ed25519 / Curve25519 · </span>{c.ed25519EstimateStatus} Qualitatively expected to perform similarly; the paper gives no Ed25519-specific timing.</div>
+            <div><span className="font-mono text-[10px] uppercase text-muted-foreground">Ed25519 / Curve25519 · </span>{c.ed25519EstimateStatus}</div>
             <div><span className="font-mono text-[10px] uppercase text-muted-foreground">Off-curve PDAs · </span>{c.pdaOffCurveProtection}</div>
             <div><span className="font-mono text-[10px] uppercase text-muted-foreground">Address = public key · </span>{c.addressIsPublicKey ? "Yes — a Solana on-curve address is the raw Ed25519 public key, exposed from first receipt." : "No"}</div>
             <p className="text-muted-foreground">{c.arxiv261213694Summary}</p>

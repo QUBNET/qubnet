@@ -16,12 +16,12 @@ const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const tip = { contentStyle: { background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 2, fontFamily: "JetBrains Mono", fontSize: 11 } };
 
 function Scanner() {
-  const { runScan, isScanning } = useScan();
+  const { runScan, isScanning, lastRequest } = useScan();
   const { toast } = useToast();
-  const [address, setAddress] = useState("");
-  const [network, setNetwork] = useState<SolanaNetwork>("mainnet-beta");
-  const [rpcUrl, setRpcUrl] = useState("");
-  const [max, setMax] = useState(50);
+  const [address, setAddress] = useState(lastRequest?.address??"");
+  const [network, setNetwork] = useState<SolanaNetwork>(lastRequest?.network??"mainnet-beta");
+  const [rpcUrl, setRpcUrl] = useState(lastRequest?.rpcUrl??"");
+  const [max, setMax] = useState(lastRequest?.maxTransactions??50);
   const [connecting, setConnecting] = useState(false);
   const valid = B58.test(address.trim());
   const rpcOk = network !== "custom" || /^https?:\/\//.test(rpcUrl);
@@ -46,7 +46,7 @@ function Scanner() {
   };
 
   const submit = () => {
-    if (!valid || !rpcOk) return;
+    if (!valid || !rpcOk || isScanning || connecting) return;
     runScan({ address: address.trim(), network, maxTransactions: max, ...(network === "custom" ? { rpcUrl } : {}) });
   };
 
@@ -55,41 +55,41 @@ function Scanner() {
       right={<span className="font-mono text-[10px] uppercase tracking-wider text-accent">read-only · publicKey only</span>}>
       <div className="grid gap-2.5 lg:grid-cols-[1fr_auto]">
         <div className="flex gap-2">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <input data-testid="input-address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
+            <input aria-label="Solana public address" data-testid="input-address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
               placeholder="Solana public address (base58)" spellCheck={false}
               className={cn("w-full rounded-sm border bg-background pl-8 pr-3 py-2 font-mono text-[13px] outline-none transition-colors focus:border-primary",
                 address && !valid ? "border-destructive" : "border-input")} />
           </div>
-          <button data-testid="button-connect-wallet" onClick={connect} disabled={connecting}
+          <button data-testid="button-connect-wallet" onClick={connect} disabled={connecting||isScanning}
             className="inline-flex items-center gap-1.5 rounded-sm border border-input bg-card px-3 text-xs font-medium hover:border-foreground/40 disabled:opacity-50">
-            <Plug className="h-3.5 w-3.5" /> {connecting ? "Reading…" : "Read wallet"}
+            <Plug className="h-3.5 w-3.5" /> {connecting ? "Reading…" : "Connect wallet"}
           </button>
         </div>
-        <div className="flex gap-2">
-          <select data-testid="select-network" value={network} onChange={(e) => setNetwork(e.target.value as SolanaNetwork)}
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Solana network" data-testid="select-network" value={network} onChange={(e) => setNetwork(e.target.value as SolanaNetwork)}
             className="rounded-sm border border-input bg-background px-2 py-2 font-mono text-xs outline-none focus:border-primary">
             {NETS.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
-          <select data-testid="select-max" value={max} onChange={(e) => setMax(Number(e.target.value))}
+          <select aria-label="Signatures per page" data-testid="select-max" value={max} onChange={(e) => setMax(Number(e.target.value))}
             className="rounded-sm border border-input bg-background px-2 py-2 font-mono text-xs outline-none focus:border-primary">
             {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} tx</option>)}
           </select>
-          <button data-testid="button-run-scan" onClick={submit} disabled={!valid || !rpcOk || isScanning}
-            className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:brightness-110 disabled:opacity-45 transition">
+          <button data-testid="button-run-scan" onClick={submit} disabled={!valid || !rpcOk || isScanning || connecting}
+            className="relative min-h-10 flex-1 justify-center whitespace-nowrap overflow-hidden inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:brightness-110 disabled:opacity-45 transition">
             {isScanning && <span className="scanline absolute inset-y-0 left-0 w-1/3 bg-white/25" />}
             {isScanning ? "Scanning" : "Run live scan"}
           </button>
         </div>
       </div>
       {network === "custom" && (
-        <input data-testid="input-rpc-url" value={rpcUrl} onChange={(e) => setRpcUrl(e.target.value)} placeholder="https://your-rpc.example/…"
+        <input type="password" autoComplete="off" aria-label="Custom RPC URL" data-testid="input-rpc-url" value={rpcUrl} onChange={(e) => setRpcUrl(e.target.value)} placeholder="https://your-rpc.example/…"
           className="mt-2 w-full rounded-sm border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary" />
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         {address && !valid && <span className="text-destructive font-mono">Not a valid base58 address (32–44 chars)</span>}
-        <span>Wallet connection reads the public key only — signTransaction, signMessage and sendTransaction are never called. All scan data is read live from Solana RPC.</span>
+        <span>Read-only scan. Only the public address and scan settings go to the stateless RPC service. No signatures or transactions.</span>
       </div>
     </Panel>
   );
@@ -121,7 +121,7 @@ export default function Overview() {
       <Scanner />
       {error && <ErrorBox message={error} onRetry={retry} />}
       {isLoading ? <PageSkeleton /> : !r ? (
-        <Empty icon={<ShieldAlert className="h-4 w-4" />} title="Ready for a live on-chain scan" body="Connect your Solana wallet (read-only) or enter any Solana public address above and click Run Live Scan. Qubnet queries Solana RPC directly and never displays mock or sample data." />
+        <Empty icon={<ShieldAlert className="h-4 w-4" />} title="Ready for a live on-chain scan" body="Connect your Solana wallet (read-only) or enter any Solana public address above and click Run Live Scan. Qubnet reads live Solana RPC data and never displays mock or sample data." />
       ) : (
         <div className={cn("space-y-3 transition-opacity", isScanning && "opacity-50 pointer-events-none")}>
           {/* Executive summary */}
@@ -131,7 +131,7 @@ export default function Overview() {
               <div data-testid="text-risk-level" className="font-display text-5xl font-bold uppercase leading-none mt-1.5" style={{ color: sevVar(r.summary.overallRiskLevel) }}>{r.summary.overallRiskLevel}</div>
               <div className="mt-4 flex items-end justify-between">
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">PQC readiness</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">PQC readiness · heuristic</div>
                   <div data-testid="text-pqc-score" className="font-display text-3xl font-semibold tabular-nums">{r.summary.pqcReadinessScore}<span className="text-base text-muted-foreground">/100</span></div>
                 </div>
                 <Addr value={r.wallet.address} n={5} />
@@ -149,8 +149,8 @@ export default function Overview() {
               </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
-              <Stat label="SOL balance" value={fmtNum(r.wallet.solBalance)} sub={`${r.wallet.lamports.toLocaleString()} lamports · no fiat`} testId="text-sol-balance" />
-              <Stat label="Key exposure" value={r.wallet.onCurve ? "On-curve" : "Off-curve"} sub={r.wallet.exposure.replace(/_/g, " ").toLowerCase()} tone={r.wallet.onCurve ? sevVar("high") : sevVar("low")} />
+              <Stat label="SOL balance" value={fmtNum(r.wallet.solBalance,9)} sub={`${r.wallet.lamports.toLocaleString()} lamports · no fiat`} testId="text-sol-balance" />
+              <Stat label="Key exposure" value={r.wallet.exposure==="SYSTEM"?"System":r.wallet.onCurve ? "On-curve" : "Off-curve"} sub={r.wallet.exposure.replace(/_/g, " ").toLowerCase()} tone={r.wallet.onCurve ? sevVar("high") : sevVar("low")} />
               <Stat label="Programs" value={r.summary.uniqueProgramsInteracted} sub={`${r.summary.cpiProgramsCount} via CPI`} />
               <Stat label="Upgradeable" value={r.summary.upgradeableProgramsCount} sub="mutable program surface" tone={r.summary.upgradeableProgramsCount ? sevVar("medium") : undefined} />
               <Stat label="Accounts touched" value={r.summary.uniqueAccountsTouched} sub={`${r.summary.onCurveAccountsTouched} on-curve · ${r.summary.offCurvePdasTouched} PDA`} />
@@ -180,7 +180,7 @@ export default function Overview() {
               )}
             </div>
             <p className="mt-2.5 flex gap-1.5 text-[11px] text-muted-foreground"><Info className="h-3.5 w-3.5 shrink-0" />
-              Coverage reflects RPC history available from this endpoint, not guaranteed full genesis history.{r.coverage.hasMoreHistory ? " Older history exists beyond this window." : ""}
+              This score is guidance, not certification. Coverage reflects RPC history available from this endpoint, not guaranteed full genesis history.{r.coverage.hasMoreHistory ? " Older history exists beyond this window." : ""}
             </p>
             {r.coverage.warnings.length > 0 && (
               <ul className="mt-2 space-y-1">{r.coverage.warnings.map((w, i) => (
@@ -200,12 +200,12 @@ export default function Overview() {
               <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
                 <div className="font-mono text-[10px] uppercase text-muted-foreground">1 · Seed vs. raw key (Ed25519-PoKoS)</div>
                 <div className="font-semibold">
-                  {r.wallet.onCurve ? "On-curve Ed25519 keypair" : "Off-curve PDA (no private key)"}
+                  {r.wallet.onCurve ? "On-curve address" : r.wallet.exposure==="OFF_CURVE_PDA" ? "Off-curve address" : "System or special address"}
                 </div>
                 <p className="text-muted-foreground leading-snug">
                   {r.wallet.onCurve
-                    ? "Confirm this wallet was generated from a seed phrase. Seed-derived Ed25519 keys can recover via Ed25519-PoKoS (~400 kB ZK proof) even post-Q-day; raw imported keys have no PoKoS path."
-                    : "No Ed25519 private key exists for this address. Migration depends on the owning program's authorization logic and upgrade authority."}
+                    ? "Check key provenance privately. Proposed seed-based recovery may not cover raw imported keys. Never enter a seed phrase here."
+                    : "For a PDA, review the controlling program and its upgrade authority. Curve position alone does not establish governance."}
                 </p>
               </div>
               <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
@@ -228,6 +228,7 @@ export default function Overview() {
               </div>
             </div>
             <div className="mt-3 text-xs leading-relaxed">
+              <p className="mb-2">{r.pqcAssessment.curveAnalysis.arxiv261213694Summary} {r.pqcAssessment.curveAnalysis.ed25519EstimateStatus} <Link className="text-primary underline" href="/standards">PQC standards and implementation guidance</Link></p>
               <span className="font-mono uppercase text-primary">4 · Squads v4 governance</span>
               <p className="text-muted-foreground">Scan the multisig account to check voting permissions and PQC requirements. For a vault upgrade authority, verify its multisig link under Programs &amp; CPI. The December 2026 Squads test demonstrated mixed approvals, not a network-wide change.</p>
               {r.squads && <Policy policy={r.squads}/>}
@@ -252,7 +253,7 @@ export default function Overview() {
               )}
             </Panel>
             <Panel kicker="04" title="Token programs">
-              {holdingsChart.length === 0 ? <Empty icon={<Inbox className="h-4 w-4" />} title="No token accounts" body={`Native SOL only: ${fmtNum(r.wallet.solBalance)} SOL.`} /> : (
+              {holdingsChart.length === 0 ? <Empty icon={<Inbox className="h-4 w-4" />} title="No token accounts" body="No token balances returned. Check scan coverage for RPC limitations." /> : (
                 <div className="flex items-center gap-3 h-48">
                   <div className="h-full flex-1"><ResponsiveContainer>
                     <PieChart><Pie data={holdingsChart} dataKey="value" innerRadius="58%" outerRadius="88%" paddingAngle={2} stroke="none">
@@ -322,10 +323,10 @@ export default function Overview() {
 
           {/* Transactions */}
           <Panel kicker="07" title={`Recent transactions · ${r.transactions.length}`}>
-            {r.transactions.length === 0 ? <Empty icon={<Inbox className="h-4 w-4" />} title="No transactions" body="RPC returned no signatures in this window." /> : (
+            {r.transactions.length === 0 ? <Empty icon={<Inbox className="h-4 w-4" />} title="No transactions" body="No transaction details available. Check scan coverage." /> : (
               <div className="-m-3.5 overflow-x-auto max-h-[420px]">
                 <table className="w-full text-[12px]">
-                  <thead className="sticky top-0 bg-card border-b border-border"><tr><Th>Signature</Th><Th>Time</Th><Th>Slot</Th><Th>Status</Th><Th>Ver</Th><Th className="text-right">Fee (lamports)</Th><Th className="text-right">Direct / CPI</Th></tr></thead>
+                  <thead className="sticky top-0 bg-card border-b border-border"><tr><Th>Signature</Th><Th>Time</Th><Th>Slot</Th><Th>Status</Th><Th>Ver</Th><Th>Keys / loaded</Th><Th className="text-right">Fee (lamports)</Th><Th className="text-right">Direct / CPI</Th></tr></thead>
                   <tbody className="divide-y divide-border">
                     {r.transactions.map((t) => (
                       <tr key={t.signature} data-testid={`row-tx-${t.signature.slice(0, 8)}`} className="hover:bg-muted/40">
@@ -341,7 +342,7 @@ export default function Overview() {
                         <td className="px-3 font-mono text-[11px] whitespace-nowrap">{fmtTime(t.blockTime)}</td>
                         <td className="px-3 font-mono text-[11px]">{t.slot.toLocaleString()}</td>
                         <td className="px-3">{t.status === "success" ? <Tag tone="accent">ok</Tag> : <span title={t.errorMessage ?? ""}><Tag tone="primary">failed</Tag></span>}</td>
-                        <td className="px-3 font-mono text-[11px]">{t.version}</td>
+                        <td className="px-3 font-mono text-[11px]">{t.version}</td><td className="px-3 font-mono text-xs">{t.accountKeysCount} / {t.loadedAddressesCount}</td>
                         <td className="px-3 font-mono text-[11px] text-right">{t.feeLamports.toLocaleString()}</td>
                         <td className="px-3 font-mono text-[11px] text-right">{t.directProgramIds.length} / {t.cpiProgramIds.length}</td>
                       </tr>

@@ -24,6 +24,10 @@ export function exportMarkdown(r: WalletScanResponse) {
   L.push(`- Address: \`${r.wallet.address}\``, `- Network: ${r.network}`, `- RPC: ${r.rpcEndpoint}`, `- Scanned: ${r.scannedAt}`, `- Mode: ${r.mode} (read-only, no signatures requested)`, "");
   L.push(`## Summary`, `- Overall risk: **${s.overallRiskLevel}**`, `- PQC readiness score: ${s.pqcReadinessScore}`, `- Findings: ${s.totalFindings} (critical ${s.findingsBySeverity.critical}, high ${s.findingsBySeverity.high}, medium ${s.findingsBySeverity.medium}, low ${s.findingsBySeverity.low}, info ${s.findingsBySeverity.info})`, `- SOL balance: ${r.wallet.solBalance} SOL (no fiat valuation)`, "");
   L.push(`## Coverage`, `- Signatures scanned: ${c.signaturesScanned}`, `- Transactions fetched: ${c.transactionsFetched} (failed to fetch: ${c.transactionsFailedToFetch})`, `- More history available: ${c.hasMoreHistory}`, "Coverage reflects available RPC history only, not guaranteed full genesis history.", ...c.warnings.map((w) => `- Warning: ${w}`), "");
+  L.push(`- History window (UTC): ${c.oldestBlockTime==null?'unknown':new Date(c.oldestBlockTime*1000).toISOString()} to ${c.newestBlockTime==null?'unknown':new Date(c.newestBlockTime*1000).toISOString()}`);
+  const curve=r.pqcAssessment.curveAnalysis;
+  L.push('## PQC implementation guidance (not certification)',curve.arxiv261213694Summary,curve.ed25519EstimateStatus,curve.pdaOffCurveProtection,curve.hardwareCaveat);
+  for(const item of r.pqcAssessment.standards)L.push(`- ${item.standardId} · ${item.algorithm}: ${item.guidance} ${item.auditStatus}`);
   L.push(`## Findings`);
   r.findings.forEach((f) => {
     L.push(`### [${f.severity.toUpperCase()}] ${f.title}`, f.description, "", `- Scope: ${f.scope}`, f.affectedAddress ? `- Affected: \`${f.affectedAddress}\`` : "", f.standardRef ? `- Standard: ${f.standardRef}` : "", `- Evidence: ${f.evidence}`, `- Recommendation: ${f.recommendation}`, "");
