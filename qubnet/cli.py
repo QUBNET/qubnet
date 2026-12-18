@@ -69,6 +69,9 @@ def _cmd_estimate(args) -> None:
         "toffoli_gates_needed": f"{e.toffoli_gates_needed:.2e}",
         "today_best_physical_qubits": e.today_best_physical_qubits,
         "verdict": e.verdict,
+        "source": e.source,
+        "source_scope": e.source_scope,
+        "assumptions": e.assumptions,
     }, indent=2))
 
 
@@ -102,8 +105,9 @@ def main(argv=None) -> None:
     s.add_argument("--chain", choices=["sol", "btc", "eth"], default="sol")
     s.set_defaults(func=_cmd_scan)
 
-    e = sub.add_parser("estimate", help="Shor resource estimate for ed25519")
-    e.add_argument("--bits", type=int, default=255)
+    e = sub.add_parser("estimate", help="rough Shor resource heuristic for Ed25519")
+    e.add_argument("--bits", type=int, choices=[255], default=255,
+                   help="curve size in bits (only 255-bit Ed25519 is modeled)")
     e.add_argument("--fleet", action="store_true",
                    help="networked-attack latency per arXiv:2612.13694")
     e.set_defaults(func=_cmd_estimate)

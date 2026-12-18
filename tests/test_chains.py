@@ -72,3 +72,20 @@ def test_fleet_estimate_fields():
     assert d["machines_quantum_networked"] == 13
     assert d["machines_classically_networked"] == 37
     assert "solana (ed25519)" in d["not_estimated_for"]
+    assert "solana" not in d["blocks_per_recovery"]
+    assert "no separate Ed25519" in d["qualitative_ed25519_context"]
+
+
+def test_shor_demo_rejects_unsupported_parameters_before_optional_imports():
+    import pytest
+    from qubnet import shor_demo
+
+    for kwargs, message in (
+        ({"N": 21}, "supports only N=15"),
+        ({"a": 3}, "supports bases"),
+        ({"shots": 0}, "positive integer"),
+        ({"shots": True}, "positive integer"),
+        ({"backend": "other"}, "backend must"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            shor_demo(**kwargs)

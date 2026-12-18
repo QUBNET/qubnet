@@ -5,11 +5,12 @@ description = "A read-only quantum-exposure toolkit for Solana, Bitcoin, and Eth
 requires-python = ">=3.11"
 dependencies = [
     "base58>=2.1.1",
-    "dilithium-py>=1.5.1",
-    "pytest>=9.2.0",
-    "qiskit>=2.6.3",
-    "qiskit-aer>=0.18.4",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2.0"]
+aer = ["qiskit>=2.6.3", "qiskit-aer>=0.18.4"]
+ibm = ["qiskit>=2.6.3", "qiskit-ibm-runtime>=0.44.0"]
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -7,8 +7,9 @@ carries a quantum-safe leaf and a breakable elliptic-curve leaf — and applies 
 to Solana.
 
 **It is read-only and defensive.** It classifies how exposed Solana accounts are
-to a *future* quantum attacker, demonstrates the threat on a quantum simulator
-(or IBM hardware), and shows the hash-based fix. **It never recovers a private
+to a *future* quantum attacker, demonstrates period finding on a tiny factoring
+example in a quantum simulator (or IBM hardware), and shows the hash-based fix.
+The factoring demo is not an elliptic-curve attack circuit. **It never recovers a private
 key, forges a signature, or moves funds, and it cannot.** No quantum computer
 today can break ed25519; the quantum parts here are a mechanism demo and a
 resource estimate, not an attack.
@@ -45,16 +46,40 @@ estimate that 13 quantum-networked or 37 classically-networked machines could
 recover a secp256k1 key in about 21 seconds, lifting on-spend attack success on
 Bitcoin from about 61% to about 96% and extending it to Ethereum. Those are the
 paper's own estimates on assumed hardware, for secp256k1 only; it gives no
-ed25519 (Solana) numbers. `python -m qubnet estimate --fleet` prints them. The
-design consequence: a tripwire cannot be reactive. Migrate, or pre-arm it, early.
+separate Ed25519 machine count or recovery time. The paper discusses
+Curve25519/Ed25519 as qualitatively similar, but its 21-second figure and
+derived block counts do not apply to Solana. `python -m qubnet estimate --fleet`
+prints the estimates and their scope. The design consequence: a tripwire cannot
+be reactive. Migrate, or pre-arm it, early.
 
 ## Install
 
+Install only the base package for offline scanning and estimates:
+
 ```bash
-pip install qiskit qiskit-aer base58
-# for the --ibm path only:
-pip install qiskit-ibm-runtime
+python -m pip install .
 ```
+
+Optional dependency groups:
+
+```bash
+# Tests and development
+python -m pip install -e ".[dev]"
+
+# Run the tiny Shor demo locally with Qiskit Aer
+python -m pip install ".[aer]"
+python -m qubnet shor
+
+# Use IBM Quantum hardware (requires your separately saved IBM account)
+python -m pip install ".[ibm]"
+python -m qubnet shor --ibm
+```
+
+`dev` installs pytest only; `aer` installs Qiskit and its Aer simulator;
+`ibm` installs Qiskit and the IBM Runtime client. Scanning does not install or
+import any quantum-computing packages. Shor supports only modulus `N=15` and
+bases `a=2, 7, 8, 11, 13`; other inputs are rejected before optional backends
+are imported.
 
 ## Separate web workspace
 
@@ -89,10 +114,10 @@ python -m qubnet scan samples/accounts.json
 python -m qubnet scan samples/btc.json --chain btc
 python -m qubnet scan samples/eth.json --chain eth
 
-# Shor resource estimate for ed25519 — how far off a real break is
+# Rough Shor resource heuristic for 255-bit Ed25519
 python -m qubnet estimate
 
-# Networked-attack latency per arXiv:2612.13694 (secp256k1)
+# Networked secp256k1 fleet estimate per arXiv:2612.13694
 python -m qubnet estimate --fleet
 
 # A genuine but tiny Shor run (factors 15) on the Aer simulator
@@ -154,8 +179,14 @@ result, which is itself the lesson: today's machines cannot even cleanly factor
 ## Tests
 
 ```bash
+python -m pip install -e ".[dev]" -e sdk/python
 python -m pytest tests/ -q
 ```
+
+The root package's `dev` extra provides pytest; `sdk/python` is needed for the
+cross-language SDK tests. The test suite checks quantum parameter validation
+without requiring either quantum extra. Run `python -m qubnet shor` after
+installing `.[aer]` to exercise the simulator path.
 
 ## What this is not
 

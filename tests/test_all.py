@@ -83,3 +83,12 @@ def test_resource_estimate_shape():
     e = resource_estimate(255)
     assert e.logical_qubits_needed > 1000
     assert e.today_best_physical_qubits < e.logical_qubits_needed * 1000
+    assert "arXiv:1706.06752" in e.source
+    assert "not a quoted" in e.source_scope
+
+
+def test_resource_estimate_rejects_unsupported_curve_sizes():
+    import pytest
+    for value in (0, 256, -1, 255.0, True):
+        with pytest.raises(ValueError, match="must be 255"):
+            resource_estimate(value)

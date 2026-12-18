@@ -2,19 +2,14 @@
 
 Two things live here:
 
-1. resource_estimate(): a back-of-envelope count of the logical qubits and
-   Toffoli gates Shor's algorithm would need to break ed25519's 255-bit curve,
-   next to what today's hardware offers. The gap is the whole point: the key is
-   "breakable in principle" but far out of reach now. Figures follow the public
-   literature (Roetteler et al. for the scaling; Google Quantum AI's 2026
-   resource estimates for the near-term framing). These are estimates, labelled
-   as such.
+1. resource_estimate(): a rough project heuristic for the logical qubits and
+   Toffoli gates for a 255-bit Ed25519 curve, with assumptions and the cited
+   source scope included in its output. It is not a paper-exact circuit result.
 
-2. shor_demo(): a genuine but TINY Shor run -- order-finding for a 4-bit modulus
-   -- on Qiskit's Aer simulator. It demonstrates the mechanism (period finding)
-   on a number small enough to simulate. It does not scale to real keys and is
-   not meant to. Pass backend="ibm" with a saved account to run the same tiny
-   circuit on real IBM hardware via https://quantum.cloud.ibm.com/ .
+2. shor_demo(): a tiny Shor factoring run for N=15 on Qiskit's Aer simulator.
+   It demonstrates period finding, not an elliptic-curve discrete-log attack.
+   It does not scale to real keys and is not meant to. Pass backend="ibm" with
+   a saved account to run the same tiny circuit on IBM hardware.
 
 Nothing here touches a real Solana key.
 """
@@ -34,29 +29,52 @@ class Estimate:
     toffoli_gates_needed: float
     today_best_physical_qubits: int
     verdict: str
+    source: str
+    source_scope: str
+    assumptions: str
 
 
 def resource_estimate(curve_bits: int = 255) -> Estimate:
-    """Rough Shor cost to recover a private key from a public ed25519 key.
+    """Return a rough Shor cost estimate for the 255-bit Ed25519 curve.
 
-    Elliptic-curve discrete log with Shor scales about 6n logical qubits and
-    ~O(n^3) Toffoli gates for an n-bit curve (Roetteler et al., 2017). These are
-    LOGICAL qubits; error correction multiplies physical qubits by 1000x or more.
-    Today's largest machines are ~1000-2000 noisy physical qubits, nowhere near.
+    This function intentionally supports only the Ed25519-sized input. Its
+    linear/quadratic-scale coefficients are a rough project heuristic, not a
+    circuit-level result quoted from the cited paper.
     """
+    if type(curve_bits) is not int or curve_bits != 255:
+        raise ValueError("curve_bits must be 255; this estimate models Ed25519 only")
+
     n = curve_bits
     logical = 6 * n + 10          # ~1540 logical qubits for n=255
     toffoli = 500 * n**3          # order-of-magnitude, ~8.3e9 for n=255
     today_physical = 2000         # order of the largest 2026 devices
     verdict = (
-        "Breakable in principle, not in practice. Recovering one ed25519 key "
-        f"needs ~{logical} error-corrected logical qubits (millions of physical "
-        "qubits with today's codes). No machine is within many orders of "
-        "magnitude. The exposure is real but future-dated -- which is why the "
-        "fix is to migrate keys, not to wait."
+        "Breakable in principle, not in practice. This rough model gives "
+        f"~{logical} error-corrected logical qubits for one Ed25519 key. "
+        "Physical-qubit overhead depends on the error-correction architecture; "
+        "the comparison with today's noisy physical-qubit counts is illustrative, "
+        "not an equivalent-resource comparison."
     )
     return Estimate("ed25519 (Solana)", n, logical, float(toffoli),
-                    today_physical, verdict)
+                    today_physical, verdict,
+                    source=(
+                        "Roetteler et al. (2017), Quantum resource estimates for "
+                        "computing elliptic-curve discrete logarithms, "
+                        "arXiv:1706.06752"
+                    ),
+                    source_scope=(
+                        "The cited work studies elliptic-curve discrete-log "
+                        "resources. This output is a rough scaling heuristic, "
+                        "not a quoted Ed25519-specific circuit estimate."
+                    ),
+                    assumptions=(
+                        "Uses logical_qubits≈6n+10 and Toffoli_gates≈500n^3 "
+                        "for n=255; omits circuit optimization, error-correction "
+                        "overhead, clock rate, and hardware-specific effects. "
+                        "The ~2,000 figure is an illustrative noisy physical-"
+                        "qubit reference and is not directly comparable to "
+                        "logical qubits."
+                    ))
 
 
 def distributed_estimate() -> dict:
@@ -69,15 +87,22 @@ def distributed_estimate() -> dict:
     public key is seen). Spreading the post-key phase over a primed fleet cuts
     the time-to-key from many sequential operations to one.
 
-    These are the PAPER'S OWN ESTIMATES for secp256k1 on an assumed fast-clock
-    superconducting architecture. They are not demonstrated, and no such fleet
-    exists. They are NOT estimates for ed25519 (Solana); the attack class is the
-    same, but the paper gives no ed25519 numbers.
+    The paper's numeric fleet and latency results are for secp256k1 on an
+    assumed fast-clock superconducting architecture. It discusses Curve25519 /
+    Ed25519 as qualitatively similar, but gives no separate Ed25519 machine
+    count or recovery time. No such fleet exists; these are not demonstrated
+    results.
     """
     recovery_s = 21
-    block_times_s = {"bitcoin": 600, "ethereum": 12, "solana": 0.4}
+    block_times_s = {"bitcoin": 600, "ethereum": 12}
     return {
         "source": "arXiv:2612.13694",
+        "source_scope": (
+            "The reported 13-machine quantum-networked and 37-machine "
+            "classically-networked results, ~21-second recovery time, and "
+            "Bitcoin success probabilities are numeric estimates for "
+            "secp256k1 on the paper's assumed hardware."
+        ),
         "curve_estimated": "secp256k1",
         "machines_quantum_networked": 13,
         "machines_classically_networked": 37,
@@ -85,6 +110,12 @@ def distributed_estimate() -> dict:
         "bitcoin_on_spend_success": {"single_machine_before": 0.61, "networked": 0.96},
         "applies_directly_to": ["bitcoin", "ethereum"],
         "not_estimated_for": ["solana (ed25519)"],
+        "qualitative_ed25519_context": (
+            "The paper discusses similarly sized Curve25519/Ed25519 as "
+            "qualitatively similar, but provides no separate Ed25519 fleet "
+            "size or key-recovery time. Do not apply the 21-second figure "
+            "or derived block counts to Solana."
+        ),
         "blocks_per_recovery": {c: round(recovery_s / t, 2)
                                 for c, t in block_times_s.items()},
         "design_consequence": (
@@ -92,8 +123,11 @@ def distributed_estimate() -> dict:
             "switch. Keys must be migrated, or the tripwire pre-armed, before "
             "such machines exist. Hashed addresses are safe only until they spend."
         ),
-        "caveat": "Paper's estimates on hypothetical hardware; primed machines "
-                  "can be reused against many keys.",
+        "assumptions": (
+            "Hypothetical fast-clock superconducting architecture; estimates "
+            "are from the paper, not measurements. Primed machines can be "
+            "reused against many keys."
+        ),
     }
 
 
@@ -111,14 +145,23 @@ def _continued_fraction_period(measured: int, q: int, N: int, a: int) -> int | N
 def shor_demo(N: int = 15, a: int = 7, shots: int = 2048, backend: str = "aer") -> dict:
     """Tiny Shor order-finding, demonstrating period finding on a simulator.
 
-    Default N=15, a=7 has order r=4, so 15 factors as gcd(7^2 -/+ 1, 15) = 3, 5.
-    This is the smallest meaningful Shor instance and the mechanism is identical
-    to the one that (at enormous scale) threatens elliptic-curve keys.
+    The hard-coded circuit supports N=15 with bases 2, 7, 8, 11, or 13.
+    Default a=7 has order r=4 and yields factors 3 and 5. This is a factoring
+    illustration of period finding, not an elliptic-curve attack circuit.
     """
-    from qiskit import QuantumCircuit, transpile
+    if type(N) is not int or N != 15:
+        raise ValueError("the hard-coded Shor circuit supports only N=15")
+    supported_bases = (2, 7, 8, 11, 13)
+    if type(a) is not int or a not in supported_bases:
+        raise ValueError(
+            "the hard-coded N=15 circuit supports bases a=2, 7, 8, 11, or 13"
+        )
+    if type(shots) is not int or shots <= 0:
+        raise ValueError("shots must be a positive integer")
+    if backend not in ("aer", "ibm"):
+        raise ValueError("backend must be 'aer' or 'ibm'")
 
-    if math.gcd(a, N) != 1:
-        raise ValueError("a and N must be coprime")
+    from qiskit import QuantumCircuit, transpile
 
     n_count = 8  # counting qubits for the phase estimate
 
@@ -197,5 +240,8 @@ def shor_demo(N: int = 15, a: int = 7, shots: int = 2048, backend: str = "aer") 
         "N": N, "a": a,
         "recovered_period": best_r,
         "factors": factors,
-        "note": "Mechanism demo on a 4-bit modulus. Does not scale to real keys.",
+        "note": (
+            "Tiny factoring demonstration of period finding only; not an "
+            "elliptic-curve attack circuit and does not scale to real keys."
+        ),
     }
