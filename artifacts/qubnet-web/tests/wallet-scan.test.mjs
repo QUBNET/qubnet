@@ -50,6 +50,8 @@ function rpc(t, opts = {}) {
     calls.push({ method, params, url });
     const ok = (result) => Response.json({ result });
     const rate = () => new Response("", { status: 429 });
+    if (method === "getGenesisHash")
+      return opts.genesisFail ? rate() : ok(opts.genesisHash ?? id(42));
     if (method === "getAccountInfo")
       return ok({ value: { lamports: 1, owner: system, executable: false } });
     if (method === "getTokenAccountsByOwner") {
@@ -336,6 +338,41 @@ test("summary download allows only aggregate metrics and fixed guidance", async 
 });
 
 const local = r => readReport(new File([JSON.stringify(r)], 'report.json'));
+test("same-host custom reports check saved chain identity offline", async t => {
+  const opts = { genesisHash: id(40) };
+  const calls = rpc(t, opts);
+  const scan = path => scanWalletLive({
+    ...input, network: "custom", rpcUrl: `https://rpc.example/${path}?key=fixture-query-marker`,
+  });
+  const first = await scan("chain-one");
+  opts.genesisHash = id(41);
+  const second = await scan("chain-two");
+  assert.equal(first.rpcEndpoint, second.rpcEndpoint);
+  assert.doesNotMatch(JSON.stringify(first), /chain-one|fixture-query-marker/);
+  assert.deepEqual(calls.filter(c => c.method === "getGenesisHash").map(c => c.params), [[], []]);
+  assert.throws(() => mergeScan(first, second), /target changed/);
+  const requests = fetch.mock.callCount();
+  const before = await local(first), after = await local(second);
+  assert.equal(before.genesisHash, id(40));
+  assert.equal(after.genesisHash, id(41));
+  assert.match(renderToStaticMarkup(createElement(ComparisonResult, { before, after })), /different chains/);
+  const legacy = await local({ ...first, genesisHash: undefined });
+  const warns = (a, b) => compareReports(a, b).notices.some(n => n.includes("RPC host"));
+  assert.equal(warns(before, before), false);
+  assert.ok(warns(legacy, legacy) && warns(legacy, after) && warns(before, legacy));
+  await assert.rejects(local({ ...first, genesisHash: "2".repeat(32) }), /Invalid/);
+  assert.equal(fetch.mock.callCount(), requests);
+});
+test("unavailable or malformed genesis results leave a usable report with a warning", async t => {
+  const opts = { genesisHash: "not a hash" };
+  rpc(t, opts);
+  for (const genesisFail of [false, true]) {
+    opts.genesisFail = genesisFail;
+    const report = await local(await scanWalletLive(input));
+    assert.equal(report.genesisHash, undefined);
+    assert.ok(report.coverage.warnings.some(w => w.includes("Genesis hash unavailable")));
+  }
+});
 test('local files and rendered comparison make no network requests', async t => {
   const calls = rpc(t);
   const report = await scanWalletLive(input);

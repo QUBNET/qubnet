@@ -102,6 +102,9 @@ export const ScanWalletBody = zod.object({
   "beforeSignature": zod.string().optional()
 })
 
+export const scanWalletResponseGenesisHashRegExp = new RegExp('^[1-9A-HJ-NP-Za-km-z]{32,44}$');
+
+
 export const ScanWalletResponse = zod.object({
   "squads": zod.object({
   "address": zod.string(),
@@ -120,6 +123,7 @@ export const ScanWalletResponse = zod.object({
   "scannedAt": zod.string(),
   "network": zod.string(),
   "rpcEndpoint": zod.string(),
+  "genesisHash": zod.string().regex(scanWalletResponseGenesisHashRegExp).optional().describe('Public Solana genesis hash reported by the scan RPC, omitted if unavailable.'),
   "wallet": zod.object({
   "address": zod.string(),
   "onCurve": zod.boolean(),

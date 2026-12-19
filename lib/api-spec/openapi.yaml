@@ -1216,6 +1216,10 @@ components:
           type: string
         rpcEndpoint:
           type: string
+        genesisHash:
+          type: string
+          description: Public Solana genesis hash reported by the scan RPC, omitted if unavailable.
+          pattern: '^[1-9A-HJ-NP-Za-km-z]{32,44}$'
         wallet:
           $ref: "#/components/schemas/WalletProfile"
         holdings:

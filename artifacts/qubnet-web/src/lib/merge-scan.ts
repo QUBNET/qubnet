@@ -5,7 +5,8 @@ export function mergeScan(prev: Report, page: Report): Report {
   if (
     prev.wallet.address !== page.wallet.address ||
     prev.network !== page.network ||
-    prev.rpcEndpoint !== page.rpcEndpoint
+    prev.rpcEndpoint !== page.rpcEndpoint ||
+    prev.genesisHash !== page.genesisHash
   )
     throw Error("Scan target changed. Start a fresh scan.");
   const transactions = [...prev.transactions, ...page.transactions];

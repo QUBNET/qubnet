@@ -1172,7 +1172,7 @@ export async function scanWalletLive(
     sigParams.before = req.beforeSignature;
   }
 
-  const [acctInfo, splTokensRes, token2022Res, sigsRes] = await Promise.all([
+  const [acctInfo, splTokensRes, token2022Res, sigsRes, genesisHash] = await Promise.all([
     rpcCall<{
       value: {
         lamports: number;
@@ -1220,7 +1220,19 @@ export async function scanWalletLive(
       );
       return [] as RawSignatureInfo[];
     }),
+    rpcCall<unknown>(rpcUrl, "getGenesisHash", [], 5000)
+      .then((hash) =>
+        typeof hash === "string" &&
+        /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(hash) &&
+        isValidSolanaAddress(hash)
+          ? hash
+          : undefined,
+      )
+      .catch(() => undefined),
   ]);
+
+  if (!genesisHash)
+    warnings.push("Genesis hash unavailable. Network identity could not be verified.");
 
   if (!acctInfo || acctInfo.value === undefined)
     throw Error("Wallet account lookup unavailable.");
@@ -1608,6 +1620,7 @@ export async function scanWalletLive(
     scannedAt: new Date().toISOString(),
     network: req.network,
     rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
+    ...(genesisHash ? { genesisHash } : {}),
     wallet,
     ...(squads ? { squads } : {}),
     holdings,

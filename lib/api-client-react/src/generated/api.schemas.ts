@@ -595,6 +595,11 @@ export interface WalletScanResponse {
   scannedAt: string;
   network: string;
   rpcEndpoint: string;
+  /**
+     * Public Solana genesis hash reported by the scan RPC, omitted if unavailable.
+     * @pattern ^[1-9A-HJ-NP-Za-km-z]{32,44}$
+     */
+  genesisHash?: string;
   wallet: WalletProfile;
   holdings: TokenHolding[];
   coverage: ScanCoverage;

@@ -38,6 +38,8 @@ export function compareReports(a: Snapshot, b: Snapshot) {
     throw Error(
       "Networks differ. Choose the same network and custom RPC host.",
     );
+  if (a.genesisHash && b.genesisHash && a.genesisHash !== b.genesisHash)
+    throw Error("Networks differ. The saved genesis hashes identify different chains.");
   if (Date.parse(a.scannedAt) > Date.parse(b.scannedAt))
     throw Error(
       "Choose the earlier scan as Before and the later scan as After.",
@@ -62,9 +64,9 @@ export function compareReports(a: Snapshot, b: Snapshot) {
   };
   const notices: string[] = [];
   const reports = [a, b];
-  if (a.network === "custom")
+  if (a.network === "custom" && (!a.genesisHash || !b.genesisHash))
     notices.push(
-      "Custom reports identify only the RPC host. Confirm both used the same chain.",
+      "At least one report identifies only the RPC host. Confirm both used the same chain.",
     );
   reports.forEach(({ coverage: c, squads }, i) => {
     const side = i ? "After" : "Before";
@@ -110,7 +112,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
   const incomplete = reports.map((r) =>
     r.coverage.warnings.filter(
       (w) =>
-        !/^(Transaction history|Program upgradeability|Upgrade status|The configured RPC rate-limited transaction|\d+ transaction details|CPI details|Combined history|Current owner and balance .*touched account|Squads-owned|Token-2022 mint metadata)/i.test(
+        !/^(Genesis hash unavailable|Transaction history|Program upgradeability|Upgrade status|The configured RPC rate-limited transaction|\d+ transaction details|CPI details|Combined history|Current owner and balance .*touched account|Squads-owned|Token-2022 mint metadata)/i.test(
           w,
         ),
     ),

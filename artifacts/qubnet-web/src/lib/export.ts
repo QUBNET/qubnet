@@ -85,6 +85,7 @@ const snapshot = z
     scannedAt: z.iso.datetime(),
     network: z.enum(["mainnet-beta", "devnet", "testnet", "custom"]),
     rpcEndpoint: z.string().trim().min(1),
+    genesisHash: key.optional(),
     wallet: z.object({
       address: key,
       owner: key.nullable(),
