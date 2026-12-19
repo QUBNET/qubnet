@@ -43,15 +43,22 @@ export function compareReports(a: Snapshot, b: Snapshot) {
       "Choose the earlier scan as Before and the later scan as After.",
     );
   const changes: Change[] = [];
+  const permissions: Change[] = [];
+  const balances: Change[] = [];
+  const uncertainObservations: Change[] = [];
   const add = (
+    category: Change[],
     field: string,
     subject: string,
     before: string,
     after: string,
     uncertain = false,
   ) => {
-    if (before !== after)
-      changes.push({ field, subject, before, after, uncertain });
+    if (before === after) return;
+    const change = { field, subject, before, after, uncertain };
+    changes.push(change);
+    category.push(change);
+    if (uncertain) uncertainObservations.push(change);
   };
   const notices: string[] = [];
   const reports = [a, b];
@@ -82,6 +89,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
   if (unsafe)
     notices.push("SOL amounts exceed the report’s exact lamport precision.");
   add(
+    balances,
     "SOL balance",
     "Wallet",
     sol(a),
@@ -89,6 +97,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
     unsafe || reports.some(missingWallet),
   );
   add(
+    permissions,
     "Owner program",
     "Wallet",
     a.wallet.owner ?? "Unknown",
@@ -130,13 +139,14 @@ export function compareReports(a: Snapshot, b: Snapshot) {
             : !/^spl[ -]token /i.test(w),
         );
       add(
+        balances,
         gap ? "Token account" : x ? "Holding removed" : "Holding added",
         subject,
         balance(x),
         balance(y),
         gap,
       );
-      const permissions = [
+      const observedPermissions = [
         h.delegate &&
           `Delegate ${h.delegate} (${h.delegatedAmountRaw ?? "unknown"} raw)`,
         h.closeAuthority && `Close authority ${h.closeAuthority}`,
@@ -144,12 +154,13 @@ export function compareReports(a: Snapshot, b: Snapshot) {
       ]
         .filter(Boolean)
         .join(", ");
-      if (permissions)
+      if (observedPermissions)
         add(
+          permissions,
           "Observed permissions & extensions",
           subject,
-          x ? permissions : "Not observed",
-          y ? permissions : "Not observed",
+          x ? observedPermissions : "Not observed",
+          y ? observedPermissions : "Not observed",
           gap,
         );
       continue;
@@ -161,11 +172,19 @@ export function compareReports(a: Snapshot, b: Snapshot) {
     ) {
       const describe = (t: typeof h) =>
         `${t.tokenProgram} · ${t.mint} · ${t.decimals} decimals · ${balance(t)}`;
-      add("Different token metadata", id, describe(x), describe(y), true);
+      add(
+        balances,
+        "Different token metadata",
+        id,
+        describe(x),
+        describe(y),
+        true,
+      );
       continue;
     }
-    add("Token balance", subject, balance(x), balance(y), mismatch);
+    add(balances, "Token balance", subject, balance(x), balance(y), mismatch);
     add(
+      permissions,
       "Delegate",
       subject,
       x.delegate ?? "None",
@@ -173,6 +192,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
       mismatch,
     );
     add(
+      permissions,
       "Delegated amount (raw)",
       subject,
       x.delegatedAmountRaw ?? "None",
@@ -181,16 +201,18 @@ export function compareReports(a: Snapshot, b: Snapshot) {
         [x, y].some((t) => !!t.delegate && t.delegatedAmountRaw === null),
     );
     add(
+      permissions,
       "Close authority",
       subject,
       x.closeAuthority ?? "None",
       y.closeAuthority ?? "None",
       mismatch,
     );
-    add("Account state", subject, x.state, y.state, mismatch);
+    add(permissions, "Account state", subject, x.state, y.state, mismatch);
     const extensions = (t: typeof h) =>
       [...new Set(t.extensions)].sort().join(", ") || "None observed";
     add(
+      permissions,
       "Extensions",
       subject,
       extensions(x),
@@ -204,6 +226,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
         ? "Not observed"
         : (p.upgradeAuthority ?? (p.isImmutable ? "Immutable" : "Unknown"));
     add(
+      permissions,
       "Program upgrade authority",
       id,
       authority(x),
@@ -216,6 +239,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
   if (p && q) {
     const partial = p.partial || q.partial;
     add(
+      permissions,
       "Voting threshold",
       "Squads",
       String(p.threshold),
@@ -223,6 +247,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
       partial,
     );
     add(
+      permissions,
       "Time lock (seconds)",
       "Squads",
       String(p.timeLock),
@@ -230,6 +255,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
       partial,
     );
     add(
+      permissions,
       "Controlled",
       "Squads",
       String(p.controlled),
@@ -238,6 +264,7 @@ export function compareReports(a: Snapshot, b: Snapshot) {
     );
     for (const [id, x, y] of pairs(p.members, q.members, (m) => m.address))
       add(
+        permissions,
         "Member permissions",
         id,
         x ? rights(x.permissions) : "Not listed",
@@ -246,11 +273,22 @@ export function compareReports(a: Snapshot, b: Snapshot) {
       );
   } else if (p || q)
     add(
+      permissions,
       "Squads policy",
       "Wallet",
       p ? "Observed" : "Unknown",
       q ? "Observed" : "Unknown",
       true,
     );
-  return { changes, notices };
+  // Uncertainty overlaps both topics; All retains the original order without duplicates.
+  return {
+    changes,
+    notices,
+    groups: {
+      All: changes,
+      Permissions: permissions,
+      Balances: balances,
+      Uncertain: uncertainObservations,
+    },
+  };
 }

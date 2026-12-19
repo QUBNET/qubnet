@@ -358,6 +358,11 @@ test('local files and rendered comparison make no network requests', async t => 
   const render = () => renderToStaticMarkup(createElement(ComparisonResult,{before,after}));
   const html = render();
   for (const label of ['SOL balance','90071992547409.93','Delegate','Delegated amount','Close authority','Account state','partial history','6 confirmed differences']) assert.ok(html.includes(label),label);
+  assert.match(html, /Showing 6 of 6 differences/);
+  const { groups } = compareReports(before,after);
+  assert.deepEqual(groups.Permissions.map(c=>c.field), ['Delegate','Delegated amount (raw)','Close authority','Account state']);
+  assert.deepEqual(groups.Balances.map(c=>c.field), ['SOL balance','Token balance']);
+  assert.deepEqual(groups.Uncertain, []);
   assert.deepEqual(compareReports(before,before).changes,[]);
   after.network='testnet';
   assert.match(render(),/Networks differ/);
@@ -381,7 +386,13 @@ test('partial token, program and multisig coverage does not confirm revocation',
   b.squads.members[0].permissions=1;
   b.squads.partial=true;
   b.coverage.warnings=['SPL Token lookup failed: HTTP 429'];
-  const rows=compareReports(a,b).changes;
+  const {changes:rows, groups, notices}=compareReports(a,b);
+  assert.deepEqual(groups.Uncertain,groups.All);
+  assert.equal(groups.All.length,groups.Permissions.length+groups.Balances.length);
+  assert.ok(groups.Permissions.some(c=>c.field==='Member permissions'));
+  assert.ok(groups.Permissions.some(c=>c.field==='Program upgrade authority'));
+  assert.ok(groups.Balances.some(c=>c.field==='Token account'));
+  assert.ok(notices.some(n=>n.includes('HTTP 429')));
   assert.ok(rows.length>=3 && rows.every(c=>c.uncertain));
   assert.ok(compareReports(b,a).changes.every(c=>c.uncertain));
   b.coverage.warnings=[];

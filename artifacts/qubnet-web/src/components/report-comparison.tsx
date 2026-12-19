@@ -74,8 +74,23 @@ export function ComparisonResult({
       </p>
     );
   }
-  const { changes, notices } = result;
-  const confirmed = changes.filter((c) => !c.uncertain).length;
+  return <Differences before={before} result={result} />;
+}
+
+type Comparison = ReturnType<typeof compareReports>;
+const filters = ["All", "Permissions", "Balances", "Uncertain"] as const;
+
+function Differences({
+  before,
+  result,
+}: {
+  before: Snapshot;
+  result: Comparison;
+}) {
+  const [filter, setFilter] = useState<keyof Comparison["groups"]>("All");
+  const { changes, notices, groups } = result;
+  const confirmed = changes.length - groups.Uncertain.length;
+  const visible = groups[filter];
   return (
     <div className="mt-3 border-t pt-3 text-xs space-y-2 [overflow-wrap:anywhere]">
       <p className="font-mono">
@@ -93,7 +108,7 @@ export function ComparisonResult({
         revoked.
       </p>
       {notices.length > 0 && (
-        <details className="text-accent">
+        <details open className="text-accent">
           <summary className="cursor-pointer">
             Coverage limits and warnings ({notices.length})
           </summary>
@@ -105,8 +120,37 @@ export function ComparisonResult({
         </details>
       )}
       {!!changes.length && (
-        <div className="max-h-96 overflow-auto divide-y border rounded-sm">
-          {changes.map((c, i) => (
+        <>
+          <div
+            role="group"
+            aria-label="Filter differences"
+            className="flex flex-wrap gap-2"
+          >
+            {filters.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={filter === name}
+                onClick={() => setFilter(name)}
+                className="rounded-sm border px-3 py-2 font-medium hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              >
+                {name} ({groups[name].length})
+              </button>
+            ))}
+          </div>
+          <p role="status" className="text-muted-foreground">
+            Showing {visible.length} of {changes.length}{" "}
+            {changes.length === 1 ? "difference" : "differences"}.
+            {visible.length === 0 && " No matches for this filter."}
+          </p>
+        </>
+      )}
+      {!!visible.length && (
+        <div
+          key={filter}
+          className="max-h-96 overflow-auto divide-y border rounded-sm"
+        >
+          {visible.map((c, i) => (
             <div key={i} className="p-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr]">
               <div>
                 <strong
