@@ -1,3 +1,4 @@
+import { ScanIntro, ScanGuide } from "@/components/scan-intro";
 import { Policy } from "@/components/squads";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
@@ -52,7 +53,7 @@ function Scanner() {
 
   return (
     <Panel kicker="01" title="Wallet scanner" testId="panel-scanner"
-      right={<span className="font-mono text-[10px] uppercase tracking-wider text-accent">read-only · publicKey only</span>}>
+      right={<span className="font-mono text-[10px] uppercase tracking-wider text-accent">Public key only</span>}>
       <div className="grid gap-2.5 lg:grid-cols-[1fr_auto]">
         <div className="flex gap-2">
           <div className="relative flex-1 min-w-0">
@@ -89,7 +90,7 @@ function Scanner() {
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         {address && !valid && <span className="text-destructive font-mono">Not a valid base58 address (32–44 chars)</span>}
-        <span>Read-only scan. Only the public address and scan settings go to the stateless RPC service. No signatures or transactions.</span>
+        <span>Enter a public address or connect a wallet. Scans never request a signature or move funds.</span>
       </div>
     </Panel>
   );
@@ -117,11 +118,12 @@ export default function Overview() {
   const scopes = useMemo(() => Array.from(new Set((r?.findings ?? []).map((f) => f.scope))), [r]);
 
   return (
-    <div className="space-y-3">
+    <div className="scan-overview space-y-4">
+      {!r && !isScanning && <ScanIntro />}
       <Scanner />
       {error && <ErrorBox message={error} onRetry={retry} />}
       {isLoading ? <PageSkeleton /> : !r ? (
-        <Empty icon={<ShieldAlert className="h-4 w-4" />} title="Ready for a live on-chain scan" body="Connect your Solana wallet (read-only) or enter any Solana public address above and click Run Live Scan. Qubnet reads live Solana RPC data and never displays mock or sample data." />
+        <ScanGuide />
       ) : (
         <div className={cn("space-y-3 transition-opacity", isScanning && "opacity-50 pointer-events-none")}>
           {/* Executive summary */}
