@@ -16,6 +16,35 @@ export function exportJson(r: WalletScanResponse) {
   download(`${base(r)}.json`, JSON.stringify(r, null, 2), "application/json");
 }
 
+// Never reuse the full report's filename, free text or per-account records here.
+export function exportSummaryMarkdown({ summary: s, coverage: c }: WalletScanResponse) {
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0 ? n : "unknown";
+  const risk = ["low", "medium", "high", "critical"].includes(s.overallRiskLevel)
+    ? s.overallRiskLevel : "unknown";
+  const severity = (["critical", "high", "medium", "low", "info"] as const)
+    .map(level => `${level} ${count(s.findingsBySeverity[level])}`).join(", ");
+  const body = [
+    "# Qubnet scan summary",
+    "",
+    `- Overall risk: **${risk}**`,
+    `- PQC readiness score: ${count(s.pqcReadinessScore)}`,
+    `- Findings: ${count(s.totalFindings)} (${severity})`,
+    `- Accounts touched: ${count(s.uniqueAccountsTouched)}`,
+    `- Programs used: ${count(s.uniqueProgramsInteracted)}`,
+    `- Transactions fetched: ${count(c.transactionsFetched)} (failed to fetch: ${count(c.transactionsFailedToFetch)})`,
+    "",
+    "Coverage is limited to available RPC history and may be incomplete.",
+    "",
+    "## PQC standards guidance (not certification)",
+    "",
+    "- Evaluate ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for post-quantum signatures.",
+    "- For stateful signatures (SP 800-208), prevent signing leaf reuse.",
+    "- ML-KEM (FIPS 203) is for key establishment, not signing.",
+    "",
+  ].join("\n");
+  download("qubnet-summary.md", body, "text/markdown");
+}
+
 export function exportMarkdown(r: WalletScanResponse) {
   const s = r.summary;
   const c = r.coverage;

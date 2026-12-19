@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
-import { exportJson, exportMarkdown } from "@/lib/export";
+import { exportJson, exportMarkdown, exportSummaryMarkdown } from "@/lib/export";
 import { short, sevVar } from "@/lib/format";
 
 const NAV = [
@@ -78,14 +78,19 @@ export function Shell({ children }: { children: ReactNode }) {
               </span>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
             <button disabled={!report} data-testid="button-export-json" onClick={() => report && exportJson(report)}
               className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">
               <FileJson className="h-3.5 w-3.5" /> JSON
             </button>
             <button disabled={!report} data-testid="button-export-md" onClick={() => report && exportMarkdown(report)}
               className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">
-              <FileText className="h-3.5 w-3.5" /> Markdown
+              <FileText className="h-3.5 w-3.5" /> Full Markdown
+            </button>
+            <button disabled={!report} data-testid="button-export-summary-md" onClick={() => report && exportSummaryMarkdown(report)}
+              title="Download a Markdown summary without addresses, signatures, dates or RPC endpoints"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">
+              <Lock className="h-3.5 w-3.5" /> Redacted summary (.md)
             </button>
           </div>
         </div>}

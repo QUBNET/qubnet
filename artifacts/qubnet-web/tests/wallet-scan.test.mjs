@@ -18,7 +18,8 @@ import {
   SYSTEM_PROGRAM_ID as system,
   BPF_UPGRADEABLE_LOADER_ID as loader,
 } from "../../api-server/src/lib/ed25519";
-import { exportMarkdown, exportJson } from "../src/lib/export";
+import { exportMarkdown, exportJson, exportSummaryMarkdown } from "../src/lib/export";
+import { Shell } from "../src/components/shell";
 const id = (n) => encodeBase58(new Uint8Array(32).fill(n));
 const address = id(3),
   input = { address, network: "devnet", maxTransactions: 2 };
@@ -257,6 +258,7 @@ test("report renders with coverage, public-only controls, mint flags, standards 
       ),
     );
   const html = render(Overview);
+  assert.match(render(Shell), /Redacted summary \(\.md\)/);
   assert.match(html, /Connect wallet/);
   assert.match(html, /Run live scan/);
   assert.match(html, /Scan coverage/i);
@@ -288,4 +290,43 @@ test("report renders with coverage, public-only controls, mint flags, standards 
     /not production-ready/,
   ])
     assert.match(md, re);
+});
+
+test("summary download allows only aggregate metrics and fixed guidance", async (t) => {
+  rpc(t);
+  const r = await scanWalletLive(input);
+  let blob, filename;
+  t.mock.method(URL, "createObjectURL", (value) => {
+    blob = value;
+    return "blob:summary";
+  });
+  globalThis.document = { createElement: () => ({ click() { filename = this.download; } }) };
+  exportSummaryMarkdown(r);
+  const md = await blob.text();
+  assert.ok(md.includes(`Overall risk: **${r.summary.overallRiskLevel}**`));
+  assert.ok(md.includes(`Findings: ${r.summary.totalFindings} (critical ${r.summary.findingsBySeverity.critical}`));
+  assert.ok(md.includes(`Transactions fetched: ${r.coverage.transactionsFetched}`));
+  for (const text of ["FIPS 204", "FIPS 205", "SP 800-208", "FIPS 203", "not signing", "not certification"])
+    assert.ok(md.includes(text));
+
+  // Change every string, including nested findings, standards, labels and warnings.
+  const marked = JSON.parse(JSON.stringify(r, (_, v) => typeof v === "string" ? "SENTINEL" : v));
+  marked.summary.overallRiskLevel = r.summary.overallRiskLevel;
+  marked.wallet.address = id(88);
+  marked.wallet.solBalance = 1234.56789;
+  marked.scannedAt = "2099-12-31T12:34:56Z";
+  marked.rpcEndpoint = "https://rpc.sentinel.invalid/private";
+  marked.transactions[0].signature = "SENTINEL_SIGNATURE";
+  marked.coverage.oldestBlockTime = 1987654321;
+  marked.coverage.warnings = ["SENTINEL_WARNING"];
+  marked.summary.extra = "SENTINEL_EXTRA";
+  exportSummaryMarkdown(marked);
+  assert.equal(filename, "qubnet-summary.md");
+  assert.equal(blob.type, "text/markdown");
+  assert.equal(await blob.text(), md);
+
+  marked.summary.overallRiskLevel = "SENTINEL_RISK";
+  marked.summary.totalFindings = "SENTINEL_COUNT";
+  exportSummaryMarkdown(marked);
+  assert.doesNotMatch(await blob.text(), /SENTINEL/);
 });
