@@ -1,4 +1,5 @@
 import { ScanIntro, ScanGuide } from "@/components/scan-intro";
+import { ReportComparison } from "@/components/report-comparison";
 import { Policy } from "@/components/squads";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
@@ -121,6 +122,7 @@ export default function Overview() {
     <div className="scan-overview space-y-4">
       {!r && !isScanning && <ScanIntro />}
       <Scanner />
+      <ReportComparison />
       {error && <ErrorBox message={error} onRetry={retry} />}
       {isLoading ? <PageSkeleton /> : !r ? (
         <ScanGuide />

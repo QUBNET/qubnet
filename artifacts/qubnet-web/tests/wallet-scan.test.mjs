@@ -1,3 +1,6 @@
+import { ComparisonResult } from "../src/components/report-comparison";
+import { compareReports } from "../src/lib/compare-reports";
+import { readReport } from "../src/lib/export";
 // pnpm --filter @workspace/qubnet-web test:scan
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -260,6 +263,7 @@ test("report renders with coverage, public-only controls, mint flags, standards 
   const html = render(Overview);
   assert.match(render(Shell), /Redacted summary \(\.md\)/);
   assert.match(html, /Connect wallet/);
+  assert.equal(html.match(/type="file"/g)?.length, 2);
   assert.match(html, /Run live scan/);
   assert.match(html, /Scan coverage/i);
   assert.match(html, /Security findings/);
@@ -329,4 +333,63 @@ test("summary download allows only aggregate metrics and fixed guidance", async 
   marked.summary.totalFindings = "SENTINEL_COUNT";
   exportSummaryMarkdown(marked);
   assert.doesNotMatch(await blob.text(), /SENTINEL/);
+});
+
+const local = r => readReport(new File([JSON.stringify(r)], 'report.json'));
+test('local files and rendered comparison make no network requests', async t => {
+  const calls = rpc(t);
+  const report = await scanWalletLive(input);
+  calls.length = 0;
+  const initialRequests=fetch.mock.callCount();
+  const attempts = [];
+  for (const name of ['XMLHttpRequest','WebSocket','EventSource']) {
+    const old = globalThis[name];
+    globalThis[name] = function(){ attempts.push(name); throw Error('offline'); };
+    t.after(()=>{globalThis[name]=old;});
+  }
+  const previous = navigator.sendBeacon;
+  navigator.sendBeacon = () => attempts.push('beacon');
+  t.after(()=>{navigator.sendBeacon=previous;});
+  const before = await local(report);
+  Object.assign(report.holdings[0], {amountRaw:'9007199254740993',delegate:id(17),delegatedAmountRaw:'5',closeAuthority:null,state:'frozen'});
+  report.wallet.lamports=2;
+  report.holdings.reverse();
+  const after = await local(report);
+  const render = () => renderToStaticMarkup(createElement(ComparisonResult,{before,after}));
+  const html = render();
+  for (const label of ['SOL balance','90071992547409.93','Delegate','Delegated amount','Close authority','Account state','partial history','6 confirmed differences']) assert.ok(html.includes(label),label);
+  assert.deepEqual(compareReports(before,before).changes,[]);
+  after.network='testnet';
+  assert.match(render(),/Networks differ/);
+  after.wallet.address=id(21);
+  assert.match(render(),/Wallet addresses differ/);
+  await assert.rejects(readReport(new File(['{'], 'bad.json')), /Cannot read/);
+  await assert.rejects(local({...report,holdings:[]}),/Invalid/);
+  await assert.rejects(local({...report,coverage:{}}),/Invalid/);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(attempts,[]);
+  assert.equal(fetch.mock.callCount(),initialRequests);
+});
+
+test('partial token, program and multisig coverage does not confirm revocation',async t=>{
+  rpc(t);
+  const report=await scanWalletLive(input);
+  report.squads={address,threshold:1,timeLock:0,controlled:false,partial:false,members:[{address:id(10),permissions:7}]};
+  const a=await local(report),b=structuredClone(a);
+  b.holdings.shift();
+  b.programs=[];
+  b.squads.members[0].permissions=1;
+  b.squads.partial=true;
+  b.coverage.warnings=['SPL Token lookup failed: HTTP 429'];
+  const rows=compareReports(a,b).changes;
+  assert.ok(rows.length>=3 && rows.every(c=>c.uncertain));
+  assert.ok(compareReports(b,a).changes.every(c=>c.uncertain));
+  b.coverage.warnings=[];
+  b.squads.partial=false;
+  const confirmed=compareReports(a,b).changes.filter(c=>!c.uncertain);
+  assert.ok(confirmed.some(c=>c.field==='Holding removed'));
+  assert.ok(confirmed.some(c=>c.field==='Member permissions' && c.after==='Propose'));
+  a.network=b.network='custom';
+  b.rpcEndpoint='custom (https://other.example)';
+  assert.throws(()=>compareReports(a,b),/Networks differ/);
 });

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { base58 } from "@scure/base";
 import type { WalletScanResponse } from "@workspace/api-client-react";
 
 function download(name: string, body: string, type: string) {
@@ -66,4 +68,96 @@ export function exportMarkdown(r: WalletScanResponse) {
   L.push("", `## Holdings`, `| Mint | Program | UI amount | Delegate |`, `|---|---|---|---|`);
   r.holdings.forEach((h) => L.push(`| \`${h.mint}\` | ${h.tokenProgram} | ${h.uiAmount} | ${h.delegate ?? "-"} |`));
   download(`${base(r)}.md`, L.filter((x) => x !== "").join("\n").replace(/\n###/g, "\n\n###"), "text/markdown");
+}
+
+// Keep only the fields used by the local comparison, not transaction logs or RPC data.
+const key = z
+  .string()
+  .refine(
+    (s) =>
+      /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s) && base58.decode(s).length === 32,
+  );
+const countSchema = z.int().nonnegative();
+const raw = z.string().regex(/^(0|[1-9]\d{0,19})$/);
+const snapshot = z
+  .object({
+    mode: z.literal("live"),
+    scannedAt: z.iso.datetime(),
+    network: z.enum(["mainnet-beta", "devnet", "testnet", "custom"]),
+    rpcEndpoint: z.string().trim().min(1),
+    wallet: z.object({
+      address: key,
+      owner: key.nullable(),
+      lamports: z.number().nonnegative().refine(Number.isInteger),
+    }),
+    summary: z.object({ tokenAccountsCount: countSchema }),
+    coverage: z.object({
+      warnings: z.array(z.string()),
+      signaturesScanned: countSchema,
+      transactionsFetched: countSchema,
+      transactionsFailedToFetch: countSchema,
+      hasMoreHistory: z.boolean(),
+    }),
+    holdings: z.array(
+      z.object({
+        tokenAccount: key,
+        mint: key,
+        tokenProgram: z.enum(["spl-token", "token-2022"]),
+        amountRaw: raw,
+        decimals: countSchema.max(255),
+        state: z.string().min(1).max(64),
+        delegate: key.nullable(),
+        delegatedAmountRaw: raw.nullable(),
+        closeAuthority: key.nullable(),
+        extensions: z.array(z.string().max(128)),
+        riskFlags: z.array(z.string()),
+      }),
+    ),
+    programs: z.array(
+      z.object({
+        programId: key,
+        upgradeAuthority: key.nullable(),
+        isImmutable: z.boolean().nullable(),
+      }),
+    ),
+    squads: z
+      .object({
+        address: key,
+        threshold: countSchema,
+        timeLock: countSchema,
+        controlled: z.boolean(),
+        partial: z.boolean(),
+        members: z.array(
+          z.object({ address: key, permissions: countSchema.max(255) }),
+        ),
+      })
+      .optional(),
+  })
+  .refine(
+    (r) =>
+      r.summary.tokenAccountsCount === r.holdings.length &&
+      new Set(r.holdings.map((h) => h.tokenAccount)).size ===
+        r.holdings.length &&
+      new Set(r.programs.map((p) => p.programId)).size === r.programs.length &&
+      (!r.squads ||
+        (r.squads.address === r.wallet.address &&
+          new Set(r.squads.members.map((m) => m.address)).size ===
+            r.squads.members.length)),
+  );
+export type Snapshot = z.infer<typeof snapshot>;
+
+export async function readReport(file: File): Promise<Snapshot> {
+  if (file.size > 64 * 1024 * 1024) throw Error("Choose a report under 64 MB.");
+  let data: unknown;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw Error("Cannot read JSON. Choose a saved Qubnet JSON report.");
+  }
+  const parsed = snapshot.safeParse(data);
+  if (!parsed.success)
+    throw Error(
+      "Invalid or incomplete Qubnet wallet report. Choose the original JSON export.",
+    );
+  return parsed.data;
 }
