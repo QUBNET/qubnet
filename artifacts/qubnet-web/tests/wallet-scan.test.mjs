@@ -2,6 +2,9 @@ import { ComparisonResult } from "../src/components/report-comparison";
 import { compareReports } from "../src/lib/compare-reports";
 import { readReport } from "../src/lib/export";
 // pnpm --filter @workspace/qubnet-web test:scan
+import "./scan-dom.mjs";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
@@ -250,6 +253,53 @@ test("both connection paths request only a public key", async () => {
   );
   assert.deepEqual(calls, ["connect", "connect"]);
 });
+test("full report warnings allow cancel, redacted download or unchanged full download", async (t) => {
+  rpc(t);
+  const report = await scanWalletLive(input);
+  globalThis.scanFixture = { report };
+  const files = [], blobs = [];
+  t.mock.method(URL, "createObjectURL", (blob) => {
+    blobs.push(blob);
+    return `blob:test-${blobs.length}`;
+  });
+  t.mock.method(window.HTMLAnchorElement.prototype, "click", function () {
+    files.push(this.download);
+  });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  t.after(() => { root.unmount(); host.remove(); });
+  flushSync(() => root.render(createElement(Router, { hook: () => ["/", () => {}] }, createElement(Shell))));
+  for (const [format, label, original] of [["json", "JSON", exportJson], ["md", "Markdown", exportMarkdown]]) {
+    const trigger = host.querySelector(`[data-testid="button-export-${format}"]`);
+    const choose = (action) => {
+      const before = [files.length, blobs.length];
+      flushSync(() => trigger.click());
+      const dialog = document.querySelector('[role="alertdialog"]');
+      assert.ok(dialog.textContent.includes(`Full ${label}`));
+      assert.match(dialog.textContent, /wallet address.*RPC endpoint.*program IDs/);
+      if (format === "json") assert.match(dialog.textContent, /transaction signatures/);
+      assert.deepEqual([files.length, blobs.length], before);
+      const button = [...dialog.querySelectorAll("button")].find(b => b.textContent === action);
+      flushSync(() => button.click());
+      assert.equal(document.querySelector('[role="alertdialog"]'), null);
+    };
+    files.length = blobs.length = 0;
+    choose("Cancel");
+    assert.deepEqual([files.length, blobs.length], [0, 0]);
+    choose("Download redacted summary (.md)");
+    assert.deepEqual(files, ["qubnet-summary.md"]);
+    assert.equal(blobs.length, 1);
+    assert.ok(!(await blobs[0].text()).includes(address));
+    choose(`Download full ${label}`);
+    assert.deepEqual([files.length, blobs.length], [2, 2]);
+    original(report);
+    assert.equal(files[1], files[2]);
+    assert.equal(blobs[1].type, blobs[2].type);
+    assert.equal(await blobs[1].text(), await blobs[2].text());
+    assert.ok((await blobs[1].text()).includes(address));
+  }
+});
+
 test("report renders with coverage, public-only controls, mint flags, standards and client exports", async (t) => {
   rpc(t);
   const r = await scanWalletLive(input);
@@ -276,7 +326,7 @@ test("report renders with coverage, public-only controls, mint flags, standards 
     blobs.push(b);
     return "blob:test";
   });
-  globalThis.document = { createElement: () => ({ click() {} }) };
+  t.mock.method(window.HTMLAnchorElement.prototype, "click", () => {});
   exportJson(r);
   exportMarkdown(r);
   assert.deepEqual(JSON.parse(await blobs[0].text()), r);
@@ -306,7 +356,7 @@ test("summary download allows only aggregate metrics and fixed guidance", async 
     blob = value;
     return "blob:summary";
   });
-  globalThis.document = { createElement: () => ({ click() { filename = this.download; } }) };
+  t.mock.method(window.HTMLAnchorElement.prototype, "click", function () { filename = this.download; });
   exportSummaryMarkdown(r);
   const md = await blob.text();
   assert.ok(md.includes(`Overall risk: **${r.summary.overallRiskLevel}**`));

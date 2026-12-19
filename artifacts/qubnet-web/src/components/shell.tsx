@@ -5,6 +5,11 @@ import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
 import { exportJson, exportMarkdown, exportSummaryMarkdown } from "@/lib/export";
 import { short, sevVar } from "@/lib/format";
+import type { WalletScanResponse } from "@workspace/api-client-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const NAV = [
   { href: "/", label: "Overview", code: "01", icon: Radar },
@@ -23,6 +28,45 @@ function Mark() {
       <circle cx="15" cy="15" r="7" fill="none" stroke="currentColor" strokeWidth="2.4" />
       <path d="M19 19 L26 26" stroke="hsl(var(--sidebar-primary))" strokeWidth="3" strokeLinecap="square" />
     </svg>
+  );
+}
+
+function FullReportDownload({ report, format }: {
+  report?: WalletScanResponse | null;
+  format: "json" | "md";
+}) {
+  const json = format === "json";
+  const label = json ? "JSON" : "Markdown";
+  const Icon = json ? FileJson : FileText;
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger disabled={!report} data-testid={`button-export-${format}`}
+        className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">
+        <Icon className="h-3.5 w-3.5" /> {json ? "JSON" : "Full Markdown"}
+      </AlertDialogTrigger>
+      <AlertDialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Full {label} identifies your wallet</AlertDialogTitle>
+          <AlertDialogDescription className="leading-relaxed">
+            This file includes your wallet address, balances, network, RPC endpoint and scan time.
+            {" "}It can also include account addresses, token mints, program IDs, delegate and authority addresses
+            {json ? ", and transaction signatures" : " and transaction dates"}.
+            {" "}The filename contains the first eight characters of your address and the scan date.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <p className="text-sm">For sharing, the redacted summary includes only aggregate results and general guidance.</p>
+        <div className="grid gap-2">
+          <AlertDialogAction className="whitespace-normal" onClick={() => report && exportSummaryMarkdown(report)}>
+            Download redacted summary (.md)
+          </AlertDialogAction>
+          <AlertDialogAction className="bg-background text-foreground border-border"
+            onClick={() => report && (json ? exportJson : exportMarkdown)(report)}>
+            Download full {label}
+          </AlertDialogAction>
+          <AlertDialogCancel className="mt-0">Cancel</AlertDialogCancel>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -79,14 +123,8 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <button disabled={!report} data-testid="button-export-json" onClick={() => report && exportJson(report)}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">
-              <FileJson className="h-3.5 w-3.5" /> JSON
-            </button>
-            <button disabled={!report} data-testid="button-export-md" onClick={() => report && exportMarkdown(report)}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">
-              <FileText className="h-3.5 w-3.5" /> Full Markdown
-            </button>
+            <FullReportDownload report={report} format="json" />
+            <FullReportDownload report={report} format="md" />
             <button disabled={!report} data-testid="button-export-summary-md" onClick={() => report && exportSummaryMarkdown(report)}
               title="Download a Markdown summary without addresses, signatures, dates or RPC endpoints"
               className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 font-mono text-[11px] uppercase hover:border-foreground/40 disabled:opacity-40 transition-colors">

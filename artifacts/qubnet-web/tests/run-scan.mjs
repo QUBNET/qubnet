@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 const { outputFiles } = await build({
   entryPoints: ["tests/wallet-scan.test.mjs"],
   bundle: true,
+  external: ["jsdom"],
   write: false,
   platform: "node",
   format: "cjs",
