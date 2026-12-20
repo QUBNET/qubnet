@@ -1,13 +1,26 @@
 import { Router, type IRouter } from "express";
 import {
   MainnetBlockhashResponse,
+  GetMainnetObservatoryResponse,
   MainnetReceiptBody,
   MainnetReceiptResponse,
 } from "@workspace/api-zod";
 import { resolveRpcUrl, rpcCall } from "../lib/solana-scanner";
+import { readMainnetObservatory } from "../lib/mainnet-observatory";
 import { decodeBase58, isValidSolanaAddress } from "../lib/ed25519";
 const router: IRouter = Router();
 const url = resolveRpcUrl("mainnet-beta");
+router.get("/mainnet/observatory", async (_req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.json(
+      GetMainnetObservatoryResponse.parse(await readMainnetObservatory()),
+    );
+  } catch {
+    res.status(502).json({ error: "Could not read Mainnet telemetry." });
+  }
+});
+
 router.get("/mainnet/blockhash", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   try {

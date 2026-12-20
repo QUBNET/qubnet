@@ -536,6 +536,84 @@ export interface MainnetEvidence {
   instructions: ReceiptInstruction[];
 }
 
+export interface ObservatoryMetric {
+  /** @nullable */
+  value: number | null;
+  source: string;
+  observedAt: string;
+  /** @nullable */
+  error: string | null;
+}
+
+export interface ObservatoryEpoch {
+  /** @nullable */
+  epoch: number | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  progressPercent: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  slotsRemaining: number | null;
+  source: string;
+  observedAt: string;
+  /** @nullable */
+  error: string | null;
+}
+
+export interface ObservatorySample {
+  slot: number;
+  /** @minimum 0 */
+  transactions: number;
+  /** @minimum 0 */
+  slots: number;
+  /** @minimum 1 */
+  samplePeriodSeconds: number;
+}
+
+export interface ObservatoryThroughput {
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  transactionsPerSecond: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  totalTransactions: number | null;
+  /** @minimum 0 */
+  measuredSeconds: number;
+  /** @minimum 0 */
+  sampleCount: number;
+  source: string;
+  observedAt: string;
+  /** @nullable */
+  error: string | null;
+  samples: ObservatorySample[];
+}
+
+export type MainnetObservatoryNetwork = typeof MainnetObservatoryNetwork[keyof typeof MainnetObservatoryNetwork];
+
+
+export const MainnetObservatoryNetwork = {
+  'mainnet-beta': 'mainnet-beta',
+} as const;
+
+export interface MainnetObservatory {
+  network: MainnetObservatoryNetwork;
+  observedAt: string;
+  slot: ObservatoryMetric;
+  blockHeight: ObservatoryMetric;
+  epoch: ObservatoryEpoch;
+  throughput: ObservatoryThroughput;
+  warnings: string[];
+}
+
 export interface SquadsInput {
   /**
      * @minLength 32

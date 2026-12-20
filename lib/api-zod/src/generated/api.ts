@@ -8,6 +8,73 @@
 import * as zod from 'zod';
 
 
+/**
+ * Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+ * @summary Get read-only live Solana Mainnet telemetry
+ */
+export const getMainnetObservatoryResponseEpochProgressPercentMin = 0;
+export const getMainnetObservatoryResponseEpochProgressPercentMax = 100;
+
+export const getMainnetObservatoryResponseEpochSlotsRemainingMin = 0;
+
+export const getMainnetObservatoryResponseThroughputTransactionsPerSecondMin = 0;
+
+export const getMainnetObservatoryResponseThroughputTotalTransactionsMin = 0;
+
+export const getMainnetObservatoryResponseThroughputMeasuredSecondsMin = 0;
+
+export const getMainnetObservatoryResponseThroughputSampleCountMin = 0;
+
+export const getMainnetObservatoryResponseThroughputSamplesItemTransactionsMin = 0;
+
+export const getMainnetObservatoryResponseThroughputSamplesItemSlotsMin = 0;
+
+export const getMainnetObservatoryResponseThroughputSamplesItemSamplePeriodSecondsMin = 1;
+
+
+
+export const GetMainnetObservatoryResponse = zod.object({
+  "network": zod.enum(['mainnet-beta']),
+  "observedAt": zod.string(),
+  "slot": zod.object({
+  "value": zod.number().nullable(),
+  "source": zod.string(),
+  "observedAt": zod.string(),
+  "error": zod.string().nullable()
+}),
+  "blockHeight": zod.object({
+  "value": zod.number().nullable(),
+  "source": zod.string(),
+  "observedAt": zod.string(),
+  "error": zod.string().nullable()
+}),
+  "epoch": zod.object({
+  "epoch": zod.int().nullable(),
+  "progressPercent": zod.number().min(getMainnetObservatoryResponseEpochProgressPercentMin).max(getMainnetObservatoryResponseEpochProgressPercentMax).nullable(),
+  "slotsRemaining": zod.int().min(getMainnetObservatoryResponseEpochSlotsRemainingMin).nullable(),
+  "source": zod.string(),
+  "observedAt": zod.string(),
+  "error": zod.string().nullable()
+}),
+  "throughput": zod.object({
+  "transactionsPerSecond": zod.number().min(getMainnetObservatoryResponseThroughputTransactionsPerSecondMin).nullable(),
+  "totalTransactions": zod.int().min(getMainnetObservatoryResponseThroughputTotalTransactionsMin).nullable(),
+  "measuredSeconds": zod.int().min(getMainnetObservatoryResponseThroughputMeasuredSecondsMin),
+  "sampleCount": zod.int().min(getMainnetObservatoryResponseThroughputSampleCountMin),
+  "source": zod.string(),
+  "observedAt": zod.string(),
+  "error": zod.string().nullable(),
+  "samples": zod.array(zod.object({
+  "slot": zod.int(),
+  "transactions": zod.int().min(getMainnetObservatoryResponseThroughputSamplesItemTransactionsMin),
+  "slots": zod.int().min(getMainnetObservatoryResponseThroughputSamplesItemSlotsMin),
+  "samplePeriodSeconds": zod.int().min(getMainnetObservatoryResponseThroughputSamplesItemSamplePeriodSecondsMin)
+}))
+}),
+  "warnings": zod.array(zod.string())
+})
+
+
 export const MainnetBlockhashResponse = zod.object({
   "blockhash": zod.string()
 })

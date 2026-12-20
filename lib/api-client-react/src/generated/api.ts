@@ -30,6 +30,7 @@ import type {
   HealthStatus,
   MainnetBlockhash200,
   MainnetEvidence,
+  MainnetObservatory,
   PqcAssessment,
   ProgramInspectRequest,
   ProgramInspectResponse,
@@ -89,6 +90,120 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetMainnetObservatoryUrl = () => {
+
+
+
+
+  return `/api/mainnet/observatory`
+}
+
+/**
+ * Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+ * @summary Get read-only live Solana Mainnet telemetry
+ */
+export const getMainnetObservatory = async ( options?: Parameters<typeof customFetch>[1]): Promise<MainnetObservatory> => {
+
+  return customFetch<MainnetObservatory>(getGetMainnetObservatoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMainnetObservatoryQueryKey = () => {
+    return [
+    `/api/mainnet/observatory`
+    ] as const;
+    }
+
+
+export const getGetMainnetObservatoryQueryOptions = <TData = Awaited<ReturnType<typeof getMainnetObservatory>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMainnetObservatory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMainnetObservatoryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMainnetObservatory>>> = ({ signal }) => getMainnetObservatory({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMainnetObservatory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMainnetObservatoryQueryResult = NonNullable<Awaited<ReturnType<typeof getMainnetObservatory>>>
+export type GetMainnetObservatoryQueryError = ErrorType<unknown>
+
+
+/**
+ * Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+ * @summary Get read-only live Solana Mainnet telemetry
+ */
+export function useGetMainnetObservatory<TData = Awaited<ReturnType<typeof getMainnetObservatory>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMainnetObservatory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMainnetObservatory>>,
+          TError,
+          Awaited<ReturnType<typeof getMainnetObservatory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+ * @summary Get read-only live Solana Mainnet telemetry
+ */
+export function useGetMainnetObservatory<TData = Awaited<ReturnType<typeof getMainnetObservatory>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMainnetObservatory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMainnetObservatory>>,
+          TError,
+          Awaited<ReturnType<typeof getMainnetObservatory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+ * @summary Get read-only live Solana Mainnet telemetry
+ */
+export function useGetMainnetObservatory<TData = Awaited<ReturnType<typeof getMainnetObservatory>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMainnetObservatory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+ * @summary Get read-only live Solana Mainnet telemetry
+ */
+export function useGetMainnetObservatory<TData = Awaited<ReturnType<typeof getMainnetObservatory>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMainnetObservatory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMainnetObservatoryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getMainnetBlockhashUrl = () => {
 

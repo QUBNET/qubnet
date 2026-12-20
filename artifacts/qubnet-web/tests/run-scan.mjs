@@ -8,7 +8,10 @@ const { outputFiles } = await build({
   platform: "node",
   format: "cjs",
   jsx: "automatic",
-  alias: { "@": resolve("src") },
+  alias: {
+    "@": resolve("src"),
+    "@workspace/api-zod": resolve("../../lib/api-zod/src/index.ts"),
+  },
   define: {
     "import.meta.env.BASE_URL": '"/"',
     "process.env.NODE_ENV": '"production"',

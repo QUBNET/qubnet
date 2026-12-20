@@ -11,6 +11,7 @@ import Transactions from '@/pages/transactions';
 import AsciiStudio from '@/pages/ascii-studio';
 import Signing from '@/pages/signing';
 import Standards from '@/pages/standards';
+import Observatory from '@/pages/observatory';
 import { Shell } from '@/components/shell';
 import { ScanProvider } from '@/context/scan-context';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
@@ -28,6 +29,7 @@ function Router() {
           <Route path="/transactions" component={Transactions} />
           <Route path="/ascii" component={AsciiStudio} />
           <Route path="/standards" component={Standards} />
+          <Route path="/observatory" component={Observatory} />
           <Route path="/signing" component={Signing} />
           <Route component={NotFound} />
         </Switch>

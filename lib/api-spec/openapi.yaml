@@ -15,6 +15,18 @@ tags:
   - name: pqc
     description: Post-quantum cryptographic standards and quantum threat research
 paths:
+  /mainnet/observatory:
+    get:
+      operationId: getMainnetObservatory
+      tags: [scan]
+      summary: Get read-only live Solana Mainnet telemetry
+      description: Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.
+      responses:
+        '200':
+          description: Complete or partial Mainnet telemetry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MainnetObservatory' }
   /mainnet/blockhash:
     get:
       operationId: mainnetBlockhash
@@ -1166,6 +1178,57 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReceiptInstruction'
+    ObservatoryMetric:
+      type: object
+      required: [value, source, observedAt, error]
+      properties:
+        value: { type: [number, "null"] }
+        source: { type: string }
+        observedAt: { type: string }
+        error: { type: [string, "null"] }
+    ObservatoryEpoch:
+      type: object
+      required: [epoch, progressPercent, slotsRemaining, source, observedAt, error]
+      properties:
+        epoch: { type: [integer, "null"] }
+        progressPercent: { type: [number, "null"], minimum: 0, maximum: 100 }
+        slotsRemaining: { type: [integer, "null"], minimum: 0 }
+        source: { type: string }
+        observedAt: { type: string }
+        error: { type: [string, "null"] }
+    ObservatorySample:
+      type: object
+      required: [slot, transactions, slots, samplePeriodSeconds]
+      properties:
+        slot: { type: integer }
+        transactions: { type: integer, minimum: 0 }
+        slots: { type: integer, minimum: 0 }
+        samplePeriodSeconds: { type: integer, minimum: 1 }
+    ObservatoryThroughput:
+      type: object
+      required: [transactionsPerSecond, totalTransactions, measuredSeconds, sampleCount, source, observedAt, error, samples]
+      properties:
+        transactionsPerSecond: { type: [number, "null"], minimum: 0 }
+        totalTransactions: { type: [integer, "null"], minimum: 0 }
+        measuredSeconds: { type: integer, minimum: 0 }
+        sampleCount: { type: integer, minimum: 0 }
+        source: { type: string }
+        observedAt: { type: string }
+        error: { type: [string, "null"] }
+        samples:
+          type: array
+          items: { $ref: '#/components/schemas/ObservatorySample' }
+    MainnetObservatory:
+      type: object
+      required: [network, observedAt, slot, blockHeight, epoch, throughput, warnings]
+      properties:
+        network: { type: string, enum: [mainnet-beta] }
+        observedAt: { type: string }
+        slot: { $ref: '#/components/schemas/ObservatoryMetric' }
+        blockHeight: { $ref: '#/components/schemas/ObservatoryMetric' }
+        epoch: { $ref: '#/components/schemas/ObservatoryEpoch' }
+        throughput: { $ref: '#/components/schemas/ObservatoryThroughput' }
+        warnings: { type: array, items: { type: string } }
     ReceiptInstruction:
       type: object
       required: [program, accounts, data]

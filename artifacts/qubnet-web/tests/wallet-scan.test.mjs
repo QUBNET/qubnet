@@ -13,9 +13,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import Overview from "../src/pages/overview";
 import Accounts from "../src/pages/accounts";
+import Observatory from "../src/pages/observatory";
 import { readPublicKey, readStandardKey } from "../src/lib/wallet";
 import { mergeScan } from "../src/lib/merge-scan";
 import { scanWalletLive } from "../../api-server/src/lib/solana-scanner";
+import { readMainnetObservatory } from "../../api-server/src/lib/mainnet-observatory";
+import { GetMainnetObservatoryResponse } from "@workspace/api-zod";
 import {
   encodeBase58,
   decodeBase58,
@@ -26,6 +29,7 @@ import {
 } from "../../api-server/src/lib/ed25519";
 import { exportMarkdown, exportJson, exportSummaryMarkdown } from "../src/lib/export";
 import { Shell } from "../src/components/shell";
+import { getGetMainnetObservatoryQueryKey } from "@workspace/api-client-react";
 const id = (n) => encodeBase58(new Uint8Array(32).fill(n));
 const address = id(3),
   input = { address, network: "devnet", maxTransactions: 2 };
@@ -490,4 +494,147 @@ test('partial token, program and multisig coverage does not confirm revocation',
   a.network=b.network='custom';
   b.rpcEndpoint='custom (https://other.example)';
   assert.throws(()=>compareReports(a,b),/Networks differ/);
+});
+
+test("Mainnet Observatory combines finalized RPC metrics and weighted performance samples", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const { method, params } = JSON.parse(init.body);
+    requests.push({ method, params });
+    const values = {
+      getSlot: 483355985,
+      getBlockHeight: 461357698,
+      getEpochInfo: { epoch: 1118, slotIndex: 64000, slotsInEpoch: 200000 },
+      getRecentPerformanceSamples: [
+        { slot: 483355980, numTransactions: 800, numSlots: 20, samplePeriodSecs: 10 },
+        { slot: 483355985, numTransactions: 1200, numSlots: 21, samplePeriodSecs: 20 },
+      ],
+    };
+    return Response.json({ result: values[method] });
+  });
+  const data = GetMainnetObservatoryResponse.parse(await readMainnetObservatory());
+  assert.equal(data.network, "mainnet-beta");
+  assert.equal(data.slot.value, 483355985);
+  assert.equal(data.blockHeight.value, 461357698);
+  assert.equal(data.epoch.progressPercent, 32);
+  assert.equal(data.epoch.slotsRemaining, 136000);
+  assert.equal(data.throughput.totalTransactions, 2000);
+  assert.equal(data.throughput.measuredSeconds, 30);
+  assert.equal(data.throughput.transactionsPerSecond, 2000 / 30);
+  assert.equal(data.throughput.sampleCount, 2);
+  assert.ok(
+    [data.slot, data.blockHeight, data.epoch, data.throughput].every(
+      (metric) => metric.observedAt && metric.source && !metric.error,
+    ),
+  );
+  assert.deepEqual(
+    requests.map((r) => r.method).sort(),
+    ["getBlockHeight", "getEpochInfo", "getRecentPerformanceSamples", "getSlot"],
+  );
+  assert.ok(
+    requests
+      .filter((r) =>
+        ["getBlockHeight", "getSlot", "getEpochInfo"].includes(r.method),
+      )
+      .every((r) => r.params[0].commitment === "finalized"),
+  );
+  assert.deepEqual(
+    requests.find((r) => r.method === "getRecentPerformanceSamples").params,
+    [12],
+  );
+});
+
+test("Mainnet Observatory preserves metrics when an RPC method is rate-limited", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const { method } = JSON.parse(init.body);
+    requests.push(method);
+    if (method === "getSlot") return new Response("", { status: 429 });
+    const values = {
+      getBlockHeight: 44,
+      getEpochInfo: { epoch: 8, slotIndex: 9, slotsInEpoch: 10 },
+      getRecentPerformanceSamples: [
+        { slot: 20, numTransactions: 100, numSlots: 3, samplePeriodSecs: 10 },
+        { slot: 21, numTransactions: -1, numSlots: 4, samplePeriodSecs: 10 },
+      ],
+    };
+    return Response.json({ result: values[method] });
+  });
+  const data = GetMainnetObservatoryResponse.parse(await readMainnetObservatory());
+  assert.equal(data.slot.value, null);
+  assert.match(data.slot.error, /rate limit/i);
+  assert.equal(data.blockHeight.value, 44);
+  assert.equal(data.epoch.progressPercent, 90);
+  assert.equal(data.throughput.totalTransactions, 100);
+  assert.equal(data.throughput.sampleCount, 1);
+  assert.ok(data.warnings.some((w) => /Finalized slot.*rate limit/i.test(w)));
+  assert.ok(data.warnings.some((w) => /invalid and excluded/i.test(w)));
+  assert.equal(requests.length, 4);
+});
+
+test("Mainnet Observatory marks every RPC metric unavailable instead of inventing zero values", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("", { status: 503 }));
+  const data = GetMainnetObservatoryResponse.parse(await readMainnetObservatory());
+  assert.equal(data.slot.value, null);
+  assert.equal(data.blockHeight.value, null);
+  assert.equal(data.epoch.epoch, null);
+  assert.equal(data.epoch.progressPercent, null);
+  assert.equal(data.throughput.transactionsPerSecond, null);
+  assert.equal(data.warnings.length, 4);
+  assert.equal(data.slot.error, "Mainnet RPC request unavailable. Retry shortly.");
+});
+
+test("Observatory UI labels sources, freshness, throughput windows, and verification boundaries", async (t) => {
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const { method } = JSON.parse(init.body);
+    const values = {
+      getSlot: 483355985,
+      getBlockHeight: 461357698,
+      getEpochInfo: { epoch: 1118, slotIndex: 64000, slotsInEpoch: 200000 },
+      getRecentPerformanceSamples: [
+        { slot: 483355980, numTransactions: 800, numSlots: 20, samplePeriodSecs: 10 },
+      ],
+    };
+    return Response.json({ result: values[method] });
+  });
+  const observation = await readMainnetObservatory();
+  const render = (data) => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(getGetMainnetObservatoryQueryKey(), data);
+    const html = renderToStaticMarkup(createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(Router, { ssrPath: "/observatory" }, createElement(Observatory)),
+    ));
+    queryClient.clear();
+    return html;
+  };
+  const html = render(observation);
+  for (const text of [
+    "Mainnet observatory",
+    "Finalized slot",
+    "getSlot",
+    "api.mainnet-beta.solana.com",
+    "Throughput sample windows",
+    "80 TPS",
+    "An observed slot is not independent block verification",
+    "research projections, not observed chain metrics",
+    "does not establish that Solana verified the ML-DSA signature on-chain",
+  ]) assert.ok(html.includes(text), text);
+  assert.match(html, /status-metric-slot-live/);
+
+  const stale = structuredClone(observation);
+  stale.slot.observedAt = new Date(Date.now() - 120_000).toISOString();
+  const staleHtml = render(stale);
+  assert.match(staleHtml, /status-metric-slot-stale/);
+  assert.match(staleHtml, /Stale/);
+
+  const partial = structuredClone(observation);
+  partial.slot.value = null;
+  partial.slot.error = "Mainnet RPC rate limit reached. Retry shortly.";
+  partial.warnings.push("Finalized slot: Mainnet RPC rate limit reached. Retry shortly.");
+  const partialHtml = render(partial);
+  assert.match(partialHtml, /status-metric-slot-error/);
+  assert.match(partialHtml, /RPC warnings/);
+  assert.match(partialHtml, /rate limit reached/);
 });
