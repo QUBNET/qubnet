@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { base58 } from "@scure/base";
+import { coverageLabel } from "./format";
 import type { WalletScanResponse } from "@workspace/api-client-react";
 
 function download(name: string, body: string, type: string) {
@@ -29,7 +30,7 @@ export function exportSummaryMarkdown({ summary: s, coverage: c }: WalletScanRes
     "# Qubnet scan summary",
     "",
     `- Overall risk: **${risk}**`,
-    `- PQC readiness score: ${count(s.pqcReadinessScore)}`,
+    `- PQC readiness score: ${count(s.pqcReadinessScore)} (based on ${count(c.transactionsFetched)} of ${count(c.signaturesScanned)} transactions)`,
     `- Findings: ${count(s.totalFindings)} (${severity})`,
     `- Accounts touched: ${count(s.uniqueAccountsTouched)}`,
     `- Programs used: ${count(s.uniqueProgramsInteracted)}`,
@@ -53,7 +54,7 @@ export function exportMarkdown(r: WalletScanResponse) {
   const L: string[] = [];
   L.push(`# Qubnet Security Report`, "");
   L.push(`- Address: \`${r.wallet.address}\``, `- Network: ${r.network}`, `- RPC: ${r.rpcEndpoint}`, `- Scanned: ${r.scannedAt}`, `- Mode: ${r.mode} (read-only, no signatures requested)`, "");
-  L.push(`## Summary`, `- Overall risk: **${s.overallRiskLevel}**`, `- PQC readiness score: ${s.pqcReadinessScore}`, `- Findings: ${s.totalFindings} (critical ${s.findingsBySeverity.critical}, high ${s.findingsBySeverity.high}, medium ${s.findingsBySeverity.medium}, low ${s.findingsBySeverity.low}, info ${s.findingsBySeverity.info})`, `- SOL balance: ${r.wallet.solBalance} SOL (no fiat valuation)`, "");
+  L.push(`## Summary`, `- Overall risk: **${s.overallRiskLevel}**`, `- PQC readiness score: ${s.pqcReadinessScore} (${coverageLabel(c)})`, `- Findings: ${s.totalFindings} (critical ${s.findingsBySeverity.critical}, high ${s.findingsBySeverity.high}, medium ${s.findingsBySeverity.medium}, low ${s.findingsBySeverity.low}, info ${s.findingsBySeverity.info})`, `- SOL balance: ${r.wallet.solBalance} SOL (no fiat valuation)`, "");
   L.push(`## Coverage`, `- Signatures scanned: ${c.signaturesScanned}`, `- Transactions fetched: ${c.transactionsFetched} (failed to fetch: ${c.transactionsFailedToFetch})`, `- More history available: ${c.hasMoreHistory}`, "Coverage reflects available RPC history only, not guaranteed full genesis history.", ...c.warnings.map((w) => `- Warning: ${w}`), "");
   L.push(`- History window (UTC): ${c.oldestBlockTime==null?'unknown':new Date(c.oldestBlockTime*1000).toISOString()} to ${c.newestBlockTime==null?'unknown':new Date(c.newestBlockTime*1000).toISOString()}`);
   const curve=r.pqcAssessment.curveAnalysis;

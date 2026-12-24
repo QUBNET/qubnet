@@ -10,6 +10,8 @@ Qubnet is a read-only Python toolkit for classifying quantum exposure in Solana,
 - The `Qubnet sample scan` workflow runs the CLI sample scan.
 - The `artifacts/qubnet-web: web` workflow serves the separate web artifact.
 
+- `SOLANA_RPC_URL` (secret, optional) — dedicated Mainnet RPC for the web API; falls back to the public endpoint. `SOLANA_RPC_MAX_RPS` overrides request pacing (default 8, public 4).
+
 ## Where things live
 
 - `qubnet/` — Python CLI and chain classification modules

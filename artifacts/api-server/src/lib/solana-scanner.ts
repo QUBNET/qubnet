@@ -41,6 +41,9 @@ import {
   VOTE_PROGRAM_ID,
 } from "./ed25519";
 import { buildPqcAssessment } from "./pqc";
+import { mainnetRpcUrl, rpcCall } from "./rpc";
+
+export { rpcCall };
 
 interface VectorAccountHeader {
   schemeByte: number;
@@ -110,7 +113,6 @@ function inspectAddressCurveStatus(
 }
 
 const NETWORK_RPC_URLS: Record<string, string> = {
-  "mainnet-beta": "https://api.mainnet-beta.solana.com",
   devnet: "https://api.devnet.solana.com",
   testnet: "https://api.testnet.solana.com",
 };
@@ -127,7 +129,8 @@ const RISKY_TOKEN_2022_EXTENSIONS = new Set([
 
 function sanitizeRpcLabel(network: string, rpcUrl: string): string {
   if (network !== "custom") {
-    return `${network} (${rpcUrl})`;
+    // Origin only: a dedicated RPC keeps its API key in the path or query.
+    return `${network} (${new URL(rpcUrl).origin})`;
   }
   try {
     const parsed = new URL(rpcUrl);
@@ -166,7 +169,7 @@ export function resolveRpcUrl(network: string, customRpcUrl?: string): string {
     }
     return parsed.toString();
   }
-  const url = NETWORK_RPC_URLS[network];
+  const url = network === "mainnet-beta" ? mainnetRpcUrl() : NETWORK_RPC_URLS[network];
   if (!url) {
     throw new Error(`Unsupported Solana network: ${network}`);
   }
@@ -262,44 +265,6 @@ export function classifyAccountLocal(
     solBalance,
     note: "On-curve Ed25519 key: public key is exposed, with 0 native SOL lamports at stake.",
   };
-}
-
-interface RpcResponse<T> {
-  result?: T;
-  error?: { code: number; message: string };
-}
-
-export async function rpcCall<T>(
-  rpcUrl: string,
-  method: string,
-  params: unknown[],
-  timeoutMs = 12000,
-): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(rpcUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method,
-        params,
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`RPC HTTP ${res.status}`);
-    }
-    const json = (await res.json()) as RpcResponse<T>;
-    if (json.error) {
-      throw new Error(`RPC error ${json.error.code}`);
-    }
-    return json.result as T;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 export async function classifyAddressWithOptionalLive(
@@ -1292,31 +1257,47 @@ export async function scanWalletLive(
     { directCount: number; cpiCount: number; failedCount: number }
   >();
 
+  // Fetch every detail first, then give failures a second pass. Stop early only
+  // when the endpoint keeps failing or the scan runs out of time.
   const BATCH_SIZE = 4;
-  for (let i = 0; i < pageSigs.length; i += BATCH_SIZE) {
-    const chunk = pageSigs.slice(i, i + BATCH_SIZE);
-    const results = await Promise.all(
-      chunk.map((sigInfo) =>
-        rpcCall<RawParsedTx | null>(rpcUrl, "getTransaction", [
-          sigInfo.signature,
-          { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
-        ])
-          .then((tx) => ({ sigInfo, tx, err: null as string | null }))
-          .catch((e) => ({
-            sigInfo,
-            tx: null as RawParsedTx | null,
-            err: e instanceof Error ? e.message : "RPC fetch failed",
-          })),
-      ),
-    );
+  const deadline = Date.now() + 90_000;
+  const details: (RawParsedTx | null)[] = pageSigs.map(() => null);
+  let rateLimited = false;
+  let pending = pageSigs.map((_, i) => i);
+  for (let pass = 0; pass < 2 && pending.length; pass++) {
+    const failed: number[] = [];
+    let deadBatches = 0;
+    for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+      if (deadBatches >= 2 || Date.now() > deadline) {
+        failed.push(...pending.slice(i));
+        break;
+      }
+      const chunk = pending.slice(i, i + BATCH_SIZE);
+      let errors = 0;
+      await Promise.all(
+        chunk.map(async (index) => {
+          try {
+            details[index] = await rpcCall<RawParsedTx | null>(rpcUrl, "getTransaction", [
+              pageSigs[index].signature,
+              { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
+            ]);
+          } catch (e) {
+            errors++;
+            if (e instanceof Error && e.message.includes("429")) rateLimited = true;
+          }
+          if (!details[index]) failed.push(index);
+        }),
+      );
+      deadBatches = errors === chunk.length && chunk.length === BATCH_SIZE ? deadBatches + 1 : 0;
+    }
+    pending = failed;
+  }
 
-    let rateLimited = false;
-    for (const { sigInfo, tx, err } of results) {
-      if (err || !tx) {
+  {
+    const results = pageSigs.map((sigInfo, i) => ({ sigInfo, tx: details[i] }));
+    for (const { sigInfo, tx } of results) {
+      if (!tx) {
         transactionsFailedToFetch++;
-        if (err && err.includes("429")) {
-          rateLimited = true;
-        }
         continue;
       }
 
@@ -1431,14 +1412,11 @@ export async function scanWalletLive(
       });
     }
 
-    if (rateLimited) {
-      warnings.push(
-        "The configured RPC rate-limited transaction detail lookups (HTTP 429). Partial transaction coverage is shown; retry or use a dedicated RPC URL for deeper scans.",
-      );
-      transactionsFailedToFetch += pageSigs.length - i - chunk.length;
-      break;
-    }
   }
+  if (rateLimited && transactionsFailedToFetch)
+    warnings.push(
+      "The RPC rate-limited transaction detail lookups (HTTP 429) after retries. Partial transaction coverage is shown; retry the scan.",
+    );
   if (transactionsFailedToFetch)
     warnings.push(
       `${transactionsFailedToFetch} transaction details missing or skipped. Activity and findings cover fetched details only.`,

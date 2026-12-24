@@ -10,7 +10,7 @@ import { useScan } from "@/context/scan-context";
 import { useToast } from "@/hooks/use-toast";
 import { detectWallets, detectStandardWallets, readPublicKey, readStandardKey } from "@/lib/wallet";
 import { Panel, Sev, Stat, Addr, Tag, PageSkeleton, ErrorBox, Empty, Th, Skel } from "@/components/bits";
-import { SEV_ORDER, sevVar, fmtNum, fmtTime, short } from "@/lib/format";
+import { SEV_ORDER, sevVar, fmtNum, fmtTime, short, coverageLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const NETS: SolanaNetwork[] = ["mainnet-beta", "devnet", "testnet", "custom"];
@@ -137,6 +137,7 @@ export default function Overview() {
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">PQC readiness · heuristic</div>
                   <div data-testid="text-pqc-score" className="font-display text-3xl font-semibold tabular-nums">{r.summary.pqcReadinessScore}<span className="text-base text-muted-foreground">/100</span></div>
+                  <div data-testid="text-score-coverage" className="font-mono text-[10px] text-muted-foreground max-w-[180px]">{coverageLabel(r.coverage)}</div>
                 </div>
                 <Addr value={r.wallet.address} n={5} />
               </div>

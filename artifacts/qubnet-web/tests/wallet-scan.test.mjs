@@ -222,8 +222,9 @@ test("a scan reads balances, two non-overlapping pages, versioned keys, CPI, per
 test("RPC 429, skipped batches, null transactions and token lookup errors are explicit", async (t) => {
   rpc(t, { partial: true, tokenFail: true });
   const r = await scanWalletLive({ ...input, maxTransactions: 6 });
-  assert.equal(r.coverage.transactionsFailedToFetch, 4);
-  assert.equal(r.transactions.length, 2);
+  // Only the two unavailable details are missing; later ones are not skipped.
+  assert.equal(r.coverage.transactionsFailedToFetch, 2);
+  assert.equal(r.transactions.length, 4);
   assert.equal(r.coverage.nextBeforeSignature, "sig5");
   assert.match(r.coverage.warnings.join(" "), /429/);
   assert.match(r.coverage.warnings.join(" "), /Token-2022 lookup failed/);
@@ -569,7 +570,10 @@ test("Mainnet Observatory preserves metrics when an RPC method is rate-limited",
   assert.equal(data.throughput.sampleCount, 1);
   assert.ok(data.warnings.some((w) => /Finalized slot.*rate limit/i.test(w)));
   assert.ok(data.warnings.some((w) => /invalid and excluded/i.test(w)));
-  assert.equal(requests.length, 4);
+  // Only the rate-limited method is retried.
+  assert.equal(new Set(requests).size, 4);
+  assert.equal(requests.filter((m) => m === "getSlot").length, 5);
+  assert.equal(requests.length, 8);
 });
 
 test("Mainnet Observatory marks every RPC metric unavailable instead of inventing zero values", async (t) => {
@@ -637,4 +641,47 @@ test("Observatory UI labels sources, freshness, throughput windows, and verifica
   assert.match(partialHtml, /status-metric-slot-error/);
   assert.match(partialHtml, /RPC warnings/);
   assert.match(partialHtml, /rate limit reached/);
+});
+
+test("temporary RPC failures are retried until the scan is complete", async (t) => {
+  rpc(t);
+  const answer = globalThis.fetch;
+  const seen = new Set();
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (!seen.has(init.body)) {
+      seen.add(init.body);
+      return new Response("", { status: seen.size % 2 ? 429 : 503 });
+    }
+    return answer(url, init);
+  });
+  const r = await scanWalletLive({ ...input, maxTransactions: 6 });
+  assert.equal(r.coverage.transactionsFetched, 6);
+  assert.equal(r.coverage.transactionsFailedToFetch, 0);
+  assert.equal(r.holdings.length, 2);
+});
+
+test("a dedicated RPC key never reaches the report or error messages", async (t) => {
+  process.env.SOLANA_RPC_URL = "https://rpc.example/path-marker?api-key=key-marker";
+  t.after(() => delete process.env.SOLANA_RPC_URL);
+  const calls = rpc(t);
+  const r = await scanWalletLive({ ...input, network: "mainnet-beta" });
+  assert.ok(calls.every((c) => c.url === process.env.SOLANA_RPC_URL));
+  assert.equal(r.rpcEndpoint, "mainnet-beta (https://rpc.example)");
+  assert.doesNotMatch(JSON.stringify(r), /key-marker|path-marker/);
+  t.mock.method(globalThis, "fetch", async (url) => {
+    throw new TypeError("Failed to reach " + url);
+  });
+  await assert.rejects(
+    scanWalletLive({ ...input, network: "mainnet-beta" }),
+    (err) => !/marker/.test(err.message),
+  );
+});
+
+test("the score states how much history it covers", async (t) => {
+  rpc(t, { partial: true });
+  const report = await scanWalletLive({ ...input, maxTransactions: 6 });
+  globalThis.scanFixture = { report };
+  const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
+    createElement(Router, { ssrPath: "/" }, createElement(Overview))));
+  assert.match(html, /Based on 4 of 6 transactions · older history not scanned/);
 });

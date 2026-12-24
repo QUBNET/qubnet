@@ -23,3 +23,15 @@ export const EXPOSURE_LABEL: Record<ExposureClass, string> = {
 
 export const exposureTone = (e: ExposureClass) =>
   e === "ON_CURVE_FUNDED" ? "high" : e === "ON_CURVE_EMPTY" ? "medium" : e === "OFF_CURVE_PDA" ? "low" : "info";
+
+export function coverageLabel(c: {
+  signaturesScanned: number;
+  transactionsFetched: number;
+  hasMoreHistory: boolean;
+  warnings: string[];
+}) {
+  if (!c.signaturesScanned && c.warnings.some((w) => w.startsWith("Transaction history unavailable")))
+    return "Transaction history unavailable";
+  const noun = c.signaturesScanned === 1 ? "transaction" : "transactions";
+  return `Based on ${c.transactionsFetched} of ${c.signaturesScanned} ${noun}${c.hasMoreHistory ? " · older history not scanned" : ""}`;
+}

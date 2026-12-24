@@ -31,6 +31,10 @@ const { outputFiles } = await build({
     },
   ],
 });
+// Tests use mocked RPC: no dedicated endpoint, pacing or real backoff delays.
+delete process.env.SOLANA_RPC_URL;
+process.env.SOLANA_RPC_MAX_RPS = "0";
+process.env.SOLANA_RPC_RETRY_BASE_MS = "1";
 const { spawnSync } = await import("node:child_process");
 const result = spawnSync(process.execPath, ["--input-type=commonjs"], {
   input: outputFiles[0].contents,
