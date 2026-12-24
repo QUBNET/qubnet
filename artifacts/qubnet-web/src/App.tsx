@@ -13,6 +13,7 @@ import Signing from '@/pages/signing';
 import Standards from '@/pages/standards';
 import Observatory from '@/pages/observatory';
 import About from '@/pages/about';
+import Docs from '@/pages/docs';
 import Watch from '@/pages/watch';
 import { WatchProvider } from '@/context/watch-context';
 import { Shell } from '@/components/shell';
@@ -36,6 +37,7 @@ function Router() {
           <Route path="/signing" component={Signing} />
           <Route path="/watch" component={Watch} />
           <Route path="/about" component={About} />
+          <Route path="/docs" component={Docs} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

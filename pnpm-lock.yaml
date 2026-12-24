@@ -717,6 +717,9 @@ importers:
       orval:
         specifier: ^8.51.0
         version: 8.51.0(@tanstack/react-query@5.108.5(@types/react@19.3.3)(react@19.1.0))(prettier@3.10.2)(zod@4.6.7)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   lib/api-zod:
     dependencies:

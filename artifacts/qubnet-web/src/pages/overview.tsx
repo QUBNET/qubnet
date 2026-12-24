@@ -1,4 +1,4 @@
-import { ScanIntro, ScanGuide } from "@/components/scan-intro";
+import { MigrationChecklist } from "@/components/migration-checklist";
 import { ReportComparison } from "@/components/report-comparison";
 import { Policy } from "@/components/squads";
 import { RiskExplainer } from "@/components/risk-explainer";
@@ -54,47 +54,45 @@ function Scanner() {
   };
 
   return (
-    <Panel kicker="01" title="Wallet scanner" testId="panel-scanner"
-      right={<span className="font-mono text-[10px] uppercase tracking-wider text-accent">Public key only</span>}>
-      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto]">
-        <div className="flex gap-2">
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <input aria-label="Solana public address" data-testid="input-address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
-              placeholder="Solana public address (base58)" spellCheck={false}
-              className={cn("w-full rounded-sm border bg-background pl-8 pr-3 py-2 font-mono text-[13px] outline-none transition-colors focus:border-primary",
-                address && !valid ? "border-destructive" : "border-input")} />
-          </div>
-          <button data-testid="button-connect-wallet" onClick={connect} disabled={connecting||isScanning}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-input bg-card px-3 text-xs font-medium hover:border-foreground/40 disabled:opacity-50">
-            <Plug className="h-3.5 w-3.5" /> {connecting ? "Reading…" : "Connect wallet"}
-          </button>
+    <section data-testid="panel-scanner" className="border border-card-border bg-card rounded-xl p-3.5">
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input aria-label="Solana public address" data-testid="input-address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
+            placeholder="Wallet, program, mint or multisig address" spellCheck={false}
+            className={cn("w-full h-11 rounded-md border bg-background pl-9 pr-3 font-mono text-[13px] outline-none focus:border-primary",
+              address && !valid ? "border-destructive" : "border-input")} />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <button data-testid="button-run-scan" onClick={submit} disabled={!valid || !rpcOk || isScanning || connecting}
+          className="relative h-11 overflow-hidden whitespace-nowrap rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-45 transition">
+          {isScanning && <span className="scanline absolute inset-y-0 left-0 w-1/3 bg-white/25" />}
+          {isScanning ? "Scanning" : "Scan"}
+        </button>
+      </div>
+      {address && !valid && <p className="mt-2 text-destructive font-mono text-[11px]">Not a valid base58 address (32–44 chars)</p>}
+      <details className="mt-2 text-xs text-muted-foreground" open={network !== "mainnet-beta" || undefined}>
+        <summary className="cursor-pointer">Options · {network}</summary>
+        <div className="mt-2 flex flex-wrap gap-2">
           <select aria-label="Solana network" data-testid="select-network" value={network} onChange={(e) => setNetwork(e.target.value as SolanaNetwork)}
-            className="rounded-sm border border-input bg-background px-2 py-2 font-mono text-xs outline-none focus:border-primary">
+            className="rounded-md border border-input bg-background px-2 py-2 font-mono text-xs">
             {NETS.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <select aria-label="Signatures per page" data-testid="select-max" value={max} onChange={(e) => setMax(Number(e.target.value))}
-            className="rounded-sm border border-input bg-background px-2 py-2 font-mono text-xs outline-none focus:border-primary">
+            className="rounded-md border border-input bg-background px-2 py-2 font-mono text-xs">
             {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} tx</option>)}
           </select>
-          <button data-testid="button-run-scan" onClick={submit} disabled={!valid || !rpcOk || isScanning || connecting}
-            className="relative min-h-10 flex-1 justify-center whitespace-nowrap overflow-hidden inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 text-xs font-semibold uppercase tracking-wider text-primary-foreground hover:brightness-110 disabled:opacity-45 transition">
-            {isScanning && <span className="scanline absolute inset-y-0 left-0 w-1/3 bg-white/25" />}
-            {isScanning ? "Scanning" : "Run live scan"}
+          <button data-testid="button-connect-wallet" onClick={connect} disabled={connecting||isScanning}
+            className="inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-3 py-2 hover:border-foreground/40 disabled:opacity-50">
+            <Plug className="h-3.5 w-3.5" /> {connecting ? "Reading…" : "Connect wallet"}
           </button>
         </div>
-      </div>
+      </details>
       {network === "custom" && (
         <input type="password" autoComplete="off" aria-label="Custom RPC URL" data-testid="input-rpc-url" value={rpcUrl} onChange={(e) => setRpcUrl(e.target.value)} placeholder="https://your-rpc.example/…"
-          className="mt-2 w-full rounded-sm border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary" />
+          className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary" />
       )}
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-        {address && !valid && <span className="text-destructive font-mono">Not a valid base58 address (32–44 chars)</span>}
-        <span>Enter a public address or connect a wallet. Scans never request a signature or move funds.</span>
-      </div>
-    </Panel>
+      <p className="mt-2 text-[11px] text-muted-foreground">Read-only. Public addresses only; no signature is requested.</p>
+    </section>
   );
 }
 
@@ -120,15 +118,28 @@ export default function Overview() {
   const scopes = useMemo(() => Array.from(new Set((r?.findings ?? []).map((f) => f.scope))), [r]);
 
   return (
-    <div className="scan-overview space-y-4">
-      {!r && !isScanning && <ScanIntro />}
+    <div className={cn("space-y-4", !r && !isScanning && "max-w-2xl mx-auto pt-[8vh]")}>
+      {!r && !isScanning && (
+        <header className="space-y-3 text-center">
+          <p className="text-sm font-semibold text-primary">The migration checklist for Solana teams</p>
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">What still depends on Ed25519?</h1>
+          <p className="text-muted-foreground">See which keys, authorities and multisigs still depend on Ed25519, before post-quantum registration opens.</p>
+        </header>
+      )}
       <Scanner />
-      <ReportComparison />
+      {r && <ReportComparison />}
       {error && <ErrorBox message={error} onRetry={retry} />}
       {isLoading ? <PageSkeleton /> : !r ? (
-        <ScanGuide />
+        !isScanning && (
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer text-center">Compare two saved reports</summary>
+            <div className="mt-2"><ReportComparison /></div>
+          </details>
+        )
       ) : (
         <div className={cn("space-y-3 transition-opacity", isScanning && "opacity-50 pointer-events-none")}>
+          <MigrationChecklist report={r} rpcUrl={lastRequest?.rpcUrl} />
+
           {/* Executive summary */}
           <section className="rise border border-card-border bg-card rounded-sm grid lg:grid-cols-[300px_1fr]">
             <div className="p-4 border-b lg:border-b-0 lg:border-r border-card-border relative overflow-hidden">

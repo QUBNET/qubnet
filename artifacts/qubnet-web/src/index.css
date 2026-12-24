@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -113,8 +113,8 @@
   --sev-medium: 40 90% 44%;
   --sev-low: 186 62% 32%;
   --sev-info: 228 12% 46%;
-  --app-font-sans: 'IBM Plex Sans', sans-serif;
-  --app-font-serif: 'IBM Plex Sans Condensed', sans-serif;
+  --app-font-sans: 'Inter', sans-serif;
+  --app-font-serif: 'Inter', sans-serif;
   --app-font-mono: 'JetBrains Mono', monospace;
   --radius: 0.25rem;
   --shadow-2xs: 0 1px 0 0 hsl(228 34% 12% / 0.04);
@@ -322,27 +322,3 @@ body::after {
   background: hsl(var(--background));
 }
 .scan-overview { max-width:1184px; margin:auto; }
-.scan-sunset { position:relative; isolation:isolate; overflow:hidden; background:#bb4325; color:white; padding:clamp(26px,3vw,52px); border-radius:19px; }
-.scan-sunset svg[viewBox="0 0 174 84"] { position:absolute; right:0; top:0; height:100%; z-index:-2; mask-image:linear-gradient(90deg,transparent,#000 31%); }
-.scan-sunset:before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#b83d20 0%,#bf4727 36%,transparent 66%); z-index:-1; }
-.scan-sunset h1 { font:700 clamp(36px,4.3vw,66px)/1.04 var(--app-font-sans); letter-spacing:-.06em; margin:15px 0 12px; }
-.scan-sunset p { max-width:min(43%,385px);font-size:17px;line-height:1.45; }
-.scan-overview section.rise,.scan-guide>div { border-radius:16px;box-shadow:0 2px 4px #52210408; }
-.scan-overview [data-testid=panel-scanner] header {border:0;padding:18px 20px 0;}
-.scan-overview [data-testid=panel-scanner] header span:first-child:not(:last-child) {display:none;}
-.scan-overview [data-testid=panel-scanner] header>span {background:#e4f3ea;color:#176146;border-radius:20px;padding:5px 10px;letter-spacing:0;text-transform:none;font-size:11px;}
-.scan-overview [data-testid=panel-scanner]>div {padding:14px 20px 20px;}
-.scan-overview [data-testid=panel-scanner] button {letter-spacing:0;text-transform:none;font-size:14px;}
-.scan-overview [data-testid=panel-scanner] input,.scan-overview [data-testid=panel-scanner] select {min-height:44px;}
-.scan-overview [data-testid=panel-scanner] h2,.scan-guide h2 {font:600 22px/1.25 var(--app-font-sans);letter-spacing:-.04em;text-transform:none;}
-.scan-guide h2 {margin:26px 0 14px;}
-.scan-guide>div {background:white;border:1px solid hsl(var(--border));display:grid;grid-template-columns:repeat(3,1fr);padding:20px 0;}
-.scan-guide a {padding:2px 22px;}
-.scan-guide a+a {border-left:1px solid hsl(var(--border));}
-.scan-guide strong {display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;}
-.scan-guide svg,.scan-guide a:hover strong {color:hsl(var(--primary));}
-.scan-guide strong svg:last-child {margin-left:auto;}
-.scan-guide p {font-size:14px;margin-top:8px;color:hsl(var(--muted-foreground));}
-@media(max-width:1120px){.scan-overview [data-testid=panel-scanner] .grid {grid-template-columns:1fr;}.scan-sunset p {font-size:15px;}.scan-sunset:before{background:linear-gradient(90deg,#b83d20 0%,#bf4727 40%,transparent 77%);}}
-@media(max-width:960px){.scan-guide>div{grid-template-columns:1fr;padding:0;}.scan-guide a{padding:15px;}.scan-guide a+a{border-left:none;border-top:1px solid hsl(var(--border));}}
-@media(max-width:620px){.scan-sunset{padding:21px 20px 105px;}.scan-sunset p{max-width:310px;font-size:14px;}.scan-sunset h1{margin:9px 0;}.scan-sunset svg[viewBox="0 0 174 84"]{top:auto;bottom:0;height:145px;}.scan-sunset:before{background:linear-gradient(#bb4325 42%,transparent 68%),linear-gradient(90deg,#bb4325 5%,transparent 55%);}.scan-overview [data-testid=panel-scanner] header{padding:15px 12px 0;}.scan-overview [data-testid=panel-scanner] h2{font-size:18px;}.scan-overview [data-testid=panel-scanner]>div{padding:12px;}.scan-overview [data-testid=panel-scanner] button{font-size:12px;padding:0 8px;}.scan-overview [data-testid=panel-scanner] select{padding:4px;font-size:11px;}.scan-overview [data-testid=panel-scanner] input{font-size:12px;}}

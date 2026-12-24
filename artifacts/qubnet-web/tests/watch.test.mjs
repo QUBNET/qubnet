@@ -1,4 +1,6 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { isKeyAddress, roleItems } from "../src/lib/ed25519-dependency";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -88,4 +90,24 @@ test("authority watch raises an alert, and keeps it when a later check fails", a
   await settle();
   assert.equal(watch.changes.length, 1);
   assert.match(watch.error, /Unable to read/);
+});
+
+test("checklist marks key-held roles and multisig members as depending on Ed25519", () => {
+  const key = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const items = roleItems({ kind: "squads", roles: { "approval threshold": "1", "config authority": "none", [`member ${key}`]: "vote" } });
+  assert.deepEqual(items, [{ group: "Multisigs", label: "Multisig member", address: key, ed25519: isKeyAddress(key) }]);
+  assert.equal(isKeyAddress("not an address"), null);
+  assert.equal(roleItems({ kind: "mint", roles: { "transferHook: programId": key, "freeze authority": "none" } }).length, 0);
+});
+
+test("the published API description matches the source and lists every route", () => {
+  const published = JSON.parse(readFileSync("public/openapi.json", "utf8"));
+  const source = readFileSync("../../lib/api-spec/openapi.yaml", "utf8");
+  assert.deepEqual(
+    Object.keys(published.paths).sort(),
+    [...source.matchAll(/^  (\/\S+):$/gm)].map((m) => m[1]).sort(),
+  );
+  const routes = ["health", "mainnet", "scan"].flatMap((f) =>
+    [...readFileSync(`../api-server/src/routes/${f}.ts`, "utf8").matchAll(/router\.(?:get|post)\(["']([^"']+)/g)].map((m) => m[1]));
+  assert.deepEqual(Object.keys(published.paths).sort(), routes.sort());
 });

@@ -1,6 +1,6 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal, Activity, Info, Eye } from "lucide-react";
+import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal, Activity, Info, Eye, BookOpen, FlaskConical, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
 import { useWatch } from "@/context/watch-context";
@@ -13,16 +13,21 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const NAV = [
-  { href: "/", label: "Overview", code: "01", icon: Radar },
-  { href: "/programs", label: "Programs & CPI", code: "02", icon: Boxes },
-  { href: "/accounts", label: "Holdings & Accounts", code: "03", icon: Wallet },
-  { href: "/transactions", label: "Tx Inspector", code: "04", icon: Layers },
-  { href: "/ascii", label: "ASCII Studio", code: "05", icon: Terminal },
+  { href: "/", label: "Checklist", code: "01", icon: Radar },
+  { href: "/watch", label: "Authority Watch", code: "02", icon: Eye },
+  { href: "/programs", label: "Programs & CPI", code: "03", icon: Boxes },
+  { href: "/accounts", label: "Holdings & Accounts", code: "04", icon: Wallet },
+  { href: "/transactions", label: "Tx Inspector", code: "05", icon: Layers },
   { href: "/standards", label: "PQC Standards", code: "06", icon: FileBadge },
-  { href: "/signing", label: "PQC Signing Studio", code: "07", icon: KeyRound },
-  { href: "/observatory", label: "Quantum Observatory", code: "08", icon: Activity },
-  { href: "/watch", label: "Authority Watch", code: "09", icon: Eye },
-  { href: "/about", label: "About", code: "10", icon: Info },
+  { href: "/docs", label: "API Docs", code: "07", icon: BookOpen },
+  { href: "/about", label: "About", code: "08", icon: Info },
+];
+
+// Experimental tools, kept out of the main path.
+const LABS = [
+  { href: "/signing", label: "PQC Signing Studio", code: "L1", icon: KeyRound },
+  { href: "/ascii", label: "ASCII Studio", code: "L2", icon: Terminal },
+  { href: "/observatory", label: "Quantum Observatory", code: "L3", icon: Activity },
 ];
 
 function Mark() {
@@ -80,18 +85,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const watch = useWatch();
   const alerts = watch?.changes.length ?? 0;
   const unverified = Boolean(watch?.baseline && watch.error);
-  return (
-    <div className="min-h-[100dvh] md:grid md:grid-cols-[232px_1fr]">
-      <aside className="bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-[100dvh] flex md:flex-col border-r border-sidebar-border">
-        <div className="flex items-center gap-2.5 px-4 py-4 md:border-b border-sidebar-border">
-          <Mark />
-          <div>
-            <div className="font-display text-lg font-bold tracking-[0.06em] leading-none">QUBNET</div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-sidebar-foreground/50 mt-1 hidden md:block">PQC audit instrument</div>
-          </div>
-        </div>
-        <nav className="flex md:flex-col gap-0.5 p-2 overflow-x-auto flex-1">
-          {NAV.map((n) => {
+  const navLink = (n: (typeof NAV)[number]) => {
             const active = loc === n.href;
             return (
               <Link key={n.href} href={n.href} aria-label={n.label} data-testid={`link-nav-${n.code}`}
@@ -108,7 +102,29 @@ export function Shell({ children }: { children: ReactNode }) {
                 )}
               </Link>
             );
-          })}
+          };
+  const [labs, setLabs] = useState<boolean | null>(null);
+  const labsOpen = labs ?? LABS.some((n) => n.href === loc);
+  // The homepage is one question and one scan box until there is a report.
+  const landing = loc === "/" && !report && !isScanning;
+  return (
+    <div className="min-h-[100dvh] md:grid md:grid-cols-[232px_1fr]">
+      <aside className="bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-[100dvh] flex md:flex-col border-r border-sidebar-border">
+        <div className="flex items-center gap-2.5 px-4 py-4 md:border-b border-sidebar-border">
+          <Mark />
+          <div>
+            <div className="font-display text-lg font-bold tracking-[0.06em] leading-none">QUBNET</div>
+            <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-sidebar-foreground/50 mt-1 hidden md:block">Migration checklist</div>
+          </div>
+        </div>
+        <nav className="flex md:flex-col gap-0.5 p-2 overflow-x-auto flex-1">
+          {NAV.map(navLink)}
+          <button type="button" aria-expanded={labsOpen} onClick={() => setLabs(!labsOpen)} data-testid="button-labs"
+            className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 md:mt-3">
+            <FlaskConical className="h-4 w-4" /> Labs
+            <ChevronDown className={cn("h-3 w-3 md:ml-auto transition-transform", labsOpen && "rotate-180")} />
+          </button>
+          {labsOpen && LABS.map(navLink)}
         </nav>
         <div className="hidden md:block p-3 border-t border-sidebar-border space-y-2.5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-sidebar-foreground/70" data-testid="status-readonly">
@@ -121,7 +137,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 grid-paper">
-        {loc!=="/signing" && <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background/90 backdrop-blur px-4 md:px-6 py-2">
+        {loc!=="/signing" && !landing && <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background/90 backdrop-blur px-4 md:px-6 py-2">
           <div className="flex items-center gap-2 min-w-0" data-testid="status-active-report">
             <span className={cn("h-2 w-2 rounded-full", isScanning && "blink")} style={{ background: isScanning ? "hsl(var(--primary))" : report ? "hsl(var(--accent))" : "hsl(var(--muted-foreground))" }} />
             <span className="font-mono text-[11px] uppercase tracking-wider">

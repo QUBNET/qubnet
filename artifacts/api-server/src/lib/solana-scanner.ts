@@ -159,7 +159,7 @@ export function resolveRpcUrl(network: string, customRpcUrl?: string): string {
     if (
       host === "localhost" ||
       host === "127.0.0.1" ||
-      host === "::1" ||
+      host.startsWith("[") || // any IPv6 literal, including loopback
       host === "0.0.0.0" ||
       host.startsWith("10.") ||
       host.startsWith("192.168.") ||

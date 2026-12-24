@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 // Keep in step with the routes in src/App.tsx.
-export const APP_ROUTES = ["/", "/programs", "/accounts", "/transactions", "/ascii", "/standards", "/observatory", "/signing", "/watch", "/about"];
+export const APP_ROUTES = ["/", "/programs", "/accounts", "/transactions", "/ascii", "/standards", "/observatory", "/signing", "/watch", "/about", "/docs"];
 
 // i.replit.com is the analytics script Replit adds to published pages.
 export const SECURITY_HEADERS = {

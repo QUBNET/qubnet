@@ -1,0 +1,2395 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Qubnet API",
+    "version": "0.1.0",
+    "description": "Qubnet read-only Solana wallet and post-quantum security analysis API"
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Base API path"
+    }
+  ],
+  "tags": [
+    {
+      "name": "health",
+      "description": "Health operations"
+    },
+    {
+      "name": "scan",
+      "description": "Read-only Solana wallet and program security scanning"
+    },
+    {
+      "name": "pqc",
+      "description": "Post-quantum cryptographic standards and quantum threat research"
+    }
+  ],
+  "paths": {
+    "/mainnet/observatory": {
+      "get": {
+        "operationId": "getMainnetObservatory",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Get read-only live Solana Mainnet telemetry",
+        "description": "Fetches finalized slot, block height, epoch progress, and recent transaction performance from public Solana JSON-RPC. Partial RPC failures are returned per metric with source and observation time. No wallet data is read or persisted.",
+        "responses": {
+          "200": {
+            "description": "Complete or partial Mainnet telemetry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainnetObservatory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mainnet/blockhash": {
+      "get": {
+        "operationId": "mainnetBlockhash",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Get a recent Mainnet blockhash",
+        "responses": {
+          "200": {
+            "description": "Recent Mainnet blockhash for a memo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "blockhash"
+                  ],
+                  "properties": {
+                    "blockhash": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Mainnet unavailable"
+          }
+        }
+      }
+    },
+    "/mainnet/receipt": {
+      "post": {
+        "operationId": "mainnetReceipt",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Read finalized evidence for a Mainnet instruction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Finalized successful Mainnet instruction evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainnetEvidence"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid signature"
+          },
+          "404": {
+            "description": "Not finalized or transaction failed"
+          },
+          "502": {
+            "description": "Mainnet unavailable"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "healthCheck",
+        "tags": [
+          "health"
+        ],
+        "summary": "Health check",
+        "description": "Returns server health status",
+        "responses": {
+          "200": {
+            "description": "Healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan/authorities": {
+      "post": {
+        "operationId": "readAuthorities",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Read who currently controls programs, token mints and multisigs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthoritiesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current controlling roles per address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoritySnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "502": {
+            "description": "RPC unavailable"
+          }
+        }
+      }
+    },
+    "/scan/squads": {
+      "post": {
+        "operationId": "readSquads",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Read a Squads v4 voting policy for a linked vault",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquadsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Squads v4 voting policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadsPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid multisig or vault link"
+          },
+          "502": {
+            "description": "RPC unavailable"
+          }
+        }
+      }
+    },
+    "/scan/wallet": {
+      "post": {
+        "operationId": "scanWallet",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Run a read-only Solana wallet and connected-program security scan",
+        "description": "Scans a public Solana address via RPC without signing or submitting transactions, analyzing holdings, transaction history, CPI programs, security gaps, and PQC conformance.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletScanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Complete or partial wallet security report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletScanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream Solana RPC error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan/address": {
+      "post": {
+        "operationId": "classifyAddress",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Classify a single Solana address on-curve vs off-curve PDA",
+        "description": "Runs RFC 8032 Ed25519 curve membership check offline with optional live RPC account metadata lookup.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressClassifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Address classification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan/programs": {
+      "post": {
+        "operationId": "inspectPrograms",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Inspect one or more Solana programs live on-chain",
+        "description": "Reads live Solana RPC account and BPF Upgradeable Loader ProgramData state for the requested program IDs, evaluating upgradeability, upgrade authority Ed25519 exposure, and PQC risk.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramInspectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Live on-chain program security profiles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramInspectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid program IDs or request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream Solana RPC error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan/transaction": {
+      "post": {
+        "operationId": "analyzeTransaction",
+        "tags": [
+          "scan"
+        ],
+        "summary": "Analyze a single Solana transaction signature live on-chain",
+        "description": "Fetches a live Solana transaction (legacy, v0, or v1), measures exact wire byte size and PQC signature fit, checks RFC 8032 curve exposure for all signers and accounts, inspects touched programs via BPF Upgradeable Loader, and computes SOL and token balance diffs.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionAnalyzeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Live on-chain transaction security and PQC analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transaction signature or request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Transaction not found on the configured RPC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream Solana RPC error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pqc/standards": {
+      "get": {
+        "operationId": "getPqcStandards",
+        "tags": [
+          "pqc"
+        ],
+        "summary": "Get NIST PQC standards matrix and arXiv:2612.13694 curve framing",
+        "description": "Returns Qubnet's PQC standards conformance reference (FIPS 204, FIPS 205, NIST SP 800-208, FIPS 203), Solana transaction size constraints, and accurate curve-specific quantum estimates.",
+        "responses": {
+          "200": {
+            "description": "PQC standards and research reference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PqcAssessment"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "SolanaNetwork": {
+        "type": "string",
+        "enum": [
+          "mainnet-beta",
+          "devnet",
+          "testnet",
+          "custom"
+        ]
+      },
+      "ExposureClass": {
+        "type": "string",
+        "enum": [
+          "ON_CURVE_FUNDED",
+          "ON_CURVE_EMPTY",
+          "OFF_CURVE_PDA",
+          "SYSTEM",
+          "INVALID"
+        ]
+      },
+      "SeverityLevel": {
+        "type": "string",
+        "enum": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info"
+        ]
+      },
+      "RiskLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ]
+      },
+      "WalletScanRequest": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 64
+          },
+          "network": {
+            "$ref": "#/components/schemas/SolanaNetwork"
+          },
+          "rpcUrl": {
+            "type": "string"
+          },
+          "maxTransactions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "beforeSignature": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "network"
+        ]
+      },
+      "AddressClassifyRequest": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "network": {
+            "$ref": "#/components/schemas/SolanaNetwork"
+          },
+          "rpcUrl": {
+            "type": "string"
+          },
+          "fetchLive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      },
+      "ProgramInspectRequest": {
+        "type": "object",
+        "properties": {
+          "programIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 25
+          },
+          "network": {
+            "$ref": "#/components/schemas/SolanaNetwork"
+          },
+          "rpcUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "programIds",
+          "network"
+        ]
+      },
+      "ProgramSecurityProfile": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "system",
+              "token",
+              "defi",
+              "governance",
+              "compute",
+              "custom",
+              "unknown"
+            ]
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "executable": {
+            "type": "boolean"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lamports": {
+            "type": "number"
+          },
+          "programDataAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastDeploySlot": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "isUpgradeable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isImmutable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "upgradeAuthority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upgradeAuthorityOnCurve": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "riskLevel": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "riskReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pqcNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "programId",
+          "label",
+          "category",
+          "exists",
+          "executable",
+          "owner",
+          "lamports",
+          "programDataAddress",
+          "lastDeploySlot",
+          "isUpgradeable",
+          "isImmutable",
+          "upgradeAuthority",
+          "upgradeAuthorityOnCurve",
+          "riskLevel",
+          "riskReasons",
+          "pqcNote"
+        ]
+      },
+      "ProgramInspectResponse": {
+        "type": "object",
+        "properties": {
+          "scannedAt": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "rpcEndpoint": {
+            "type": "string"
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramSecurityProfile"
+            }
+          }
+        },
+        "required": [
+          "scannedAt",
+          "network",
+          "rpcEndpoint",
+          "programs"
+        ]
+      },
+      "TransactionAnalyzeRequest": {
+        "type": "object",
+        "properties": {
+          "signature": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 128
+          },
+          "network": {
+            "$ref": "#/components/schemas/SolanaNetwork"
+          },
+          "rpcUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature",
+          "network"
+        ]
+      },
+      "TxPqcFit": {
+        "type": "object",
+        "properties": {
+          "wireEstimated": {
+            "type": "boolean"
+          },
+          "wireBytes": {
+            "type": "integer"
+          },
+          "txLimitBytes": {
+            "type": "integer"
+          },
+          "remainingBytes": {
+            "type": "integer"
+          },
+          "supportsAlt": {
+            "type": "boolean"
+          },
+          "falcon512Fits": {
+            "type": "boolean"
+          },
+          "vectorWinternitzFits": {
+            "type": "boolean"
+          },
+          "vectorXmssFits": {
+            "type": "boolean"
+          },
+          "mlDsa44Fits": {
+            "type": "boolean"
+          },
+          "xmssFits": {
+            "type": "boolean"
+          },
+          "slhDsaFits": {
+            "type": "boolean"
+          },
+          "falcon512FitsWithKey": {
+            "type": "boolean",
+            "description": "Fits when the public key also travels in the transaction."
+          },
+          "mlDsa44FitsWithKey": {
+            "type": "boolean"
+          },
+          "xmssFitsWithKey": {
+            "type": "boolean"
+          },
+          "slhDsaFitsWithKey": {
+            "type": "boolean"
+          },
+          "v1HeaderLimitsNote": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "wireBytes",
+          "txLimitBytes",
+          "remainingBytes",
+          "supportsAlt",
+          "falcon512Fits",
+          "vectorWinternitzFits",
+          "vectorXmssFits",
+          "mlDsa44Fits",
+          "xmssFits",
+          "slhDsaFits",
+          "v1HeaderLimitsNote",
+          "note"
+        ]
+      },
+      "TxAccountEntry": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "signer": {
+            "type": "boolean"
+          },
+          "isFeePayer": {
+            "type": "boolean"
+          },
+          "writable": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "static",
+              "loaded_writable",
+              "loaded_readonly"
+            ]
+          },
+          "onCurve": {
+            "type": "boolean"
+          },
+          "curveStatus": {
+            "type": "string",
+            "enum": [
+              "canonical_on_curve",
+              "small_order_torsion",
+              "non_canonical_encoding",
+              "off_curve_pda",
+              "invalid"
+            ]
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/ExposureClass"
+          },
+          "preLamports": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "postLamports": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lamportDelta": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "signer",
+          "isFeePayer",
+          "writable",
+          "source",
+          "onCurve",
+          "curveStatus",
+          "exposure",
+          "preLamports",
+          "postLamports",
+          "lamportDelta",
+          "note"
+        ]
+      },
+      "TxTokenDelta": {
+        "type": "object",
+        "properties": {
+          "accountIndex": {
+            "type": "integer"
+          },
+          "mint": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tokenProgram": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preUiAmount": {
+            "type": "number"
+          },
+          "postUiAmount": {
+            "type": "number"
+          },
+          "deltaUiAmount": {
+            "type": "number"
+          },
+          "decimals": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountIndex",
+          "mint",
+          "owner",
+          "tokenProgram",
+          "preUiAmount",
+          "postUiAmount",
+          "deltaUiAmount",
+          "decimals"
+        ]
+      },
+      "TxInstructionEntry": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "programId": {
+            "type": "string"
+          },
+          "programLabel": {
+            "type": "string"
+          },
+          "instructionType": {
+            "type": "string"
+          },
+          "isCpi": {
+            "type": "boolean"
+          },
+          "isHighRisk": {
+            "type": "boolean"
+          },
+          "riskNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "depth",
+          "programId",
+          "programLabel",
+          "instructionType",
+          "isCpi",
+          "isHighRisk",
+          "riskNote"
+        ]
+      },
+      "TransactionAnalyzeResponse": {
+        "type": "object",
+        "properties": {
+          "scannedAt": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "rpcEndpoint": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer"
+          },
+          "blockTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failed"
+            ]
+          },
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feeLamports": {
+            "type": "integer"
+          },
+          "computeUnitsConsumed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signaturesCount": {
+            "type": "integer"
+          },
+          "pqcFit": {
+            "$ref": "#/components/schemas/TxPqcFit"
+          },
+          "signers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletProfile"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TxAccountEntry"
+            }
+          },
+          "tokenDeltas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TxTokenDelta"
+            }
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramSecurityProfile"
+            }
+          },
+          "instructions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TxInstructionEntry"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecurityFinding"
+            }
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "memos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "scannedAt",
+          "network",
+          "rpcEndpoint",
+          "signature",
+          "slot",
+          "blockTime",
+          "version",
+          "status",
+          "errorMessage",
+          "feeLamports",
+          "computeUnitsConsumed",
+          "signaturesCount",
+          "pqcFit",
+          "signers",
+          "accounts",
+          "tokenDeltas",
+          "programs",
+          "instructions",
+          "findings",
+          "logs",
+          "memos"
+        ]
+      },
+      "WalletProfile": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "onCurve": {
+            "type": "boolean"
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/ExposureClass"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "executable": {
+            "type": "boolean"
+          },
+          "lamports": {
+            "type": "number"
+          },
+          "solBalance": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "onCurve",
+          "exposure",
+          "owner",
+          "executable",
+          "lamports",
+          "solBalance",
+          "note"
+        ]
+      },
+      "TokenHolding": {
+        "type": "object",
+        "properties": {
+          "tokenAccount": {
+            "type": "string"
+          },
+          "mint": {
+            "type": "string"
+          },
+          "tokenProgram": {
+            "type": "string",
+            "enum": [
+              "spl-token",
+              "token-2022"
+            ]
+          },
+          "tokenProgramId": {
+            "type": "string"
+          },
+          "amountRaw": {
+            "type": "string"
+          },
+          "decimals": {
+            "type": "integer"
+          },
+          "uiAmount": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string"
+          },
+          "delegate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "delegatedAmountRaw": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closeAuthority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "riskFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tokenAccount",
+          "mint",
+          "tokenProgram",
+          "tokenProgramId",
+          "amountRaw",
+          "decimals",
+          "uiAmount",
+          "state",
+          "delegate",
+          "delegatedAmountRaw",
+          "closeAuthority",
+          "extensions",
+          "riskFlags"
+        ]
+      },
+      "ScanCoverage": {
+        "type": "object",
+        "properties": {
+          "signaturesScanned": {
+            "type": "integer"
+          },
+          "transactionsFetched": {
+            "type": "integer"
+          },
+          "transactionsFailedToFetch": {
+            "type": "integer"
+          },
+          "hasMoreHistory": {
+            "type": "boolean"
+          },
+          "nextBeforeSignature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oldestBlockTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "newestBlockTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "signaturesScanned",
+          "transactionsFetched",
+          "transactionsFailedToFetch",
+          "hasMoreHistory",
+          "nextBeforeSignature",
+          "oldestBlockTime",
+          "newestBlockTime",
+          "warnings"
+        ]
+      },
+      "FindingsBySeverity": {
+        "type": "object",
+        "properties": {
+          "critical": {
+            "type": "integer"
+          },
+          "high": {
+            "type": "integer"
+          },
+          "medium": {
+            "type": "integer"
+          },
+          "low": {
+            "type": "integer"
+          },
+          "info": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info"
+        ]
+      },
+      "ScanSummary": {
+        "type": "object",
+        "properties": {
+          "overallRiskLevel": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "scoreBreakdown": {
+            "type": "array",
+            "description": "Points subtracted from 100 to reach the readiness score (minimum 10).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "pointsEach": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "label",
+                "pointsEach",
+                "count"
+              ]
+            }
+          },
+          "pqcReadinessScore": {
+            "type": "integer"
+          },
+          "totalFindings": {
+            "type": "integer"
+          },
+          "findingsBySeverity": {
+            "$ref": "#/components/schemas/FindingsBySeverity"
+          },
+          "uniqueAccountsTouched": {
+            "type": "integer"
+          },
+          "onCurveAccountsTouched": {
+            "type": "integer"
+          },
+          "offCurvePdasTouched": {
+            "type": "integer"
+          },
+          "uniqueProgramsInteracted": {
+            "type": "integer"
+          },
+          "cpiProgramsCount": {
+            "type": "integer"
+          },
+          "upgradeableProgramsCount": {
+            "type": "integer"
+          },
+          "tokenAccountsCount": {
+            "type": "integer"
+          },
+          "delegatedTokenAccountsCount": {
+            "type": "integer"
+          },
+          "failedTransactionsCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overallRiskLevel",
+          "pqcReadinessScore",
+          "totalFindings",
+          "findingsBySeverity",
+          "uniqueAccountsTouched",
+          "onCurveAccountsTouched",
+          "offCurvePdasTouched",
+          "uniqueProgramsInteracted",
+          "cpiProgramsCount",
+          "upgradeableProgramsCount",
+          "tokenAccountsCount",
+          "delegatedTokenAccountsCount",
+          "failedTransactionsCount"
+        ]
+      },
+      "SecurityFinding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "wallet",
+              "program",
+              "token",
+              "account",
+              "pqc_standard"
+            ]
+          },
+          "severity": {
+            "$ref": "#/components/schemas/SeverityLevel"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "affectedAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "affectedLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "affectedAddresses": {
+            "type": "array",
+            "description": "Every address covered when repeated token warnings are grouped.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "standardRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recommendation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "severity",
+          "title",
+          "description",
+          "affectedAddress",
+          "affectedLabel",
+          "evidence",
+          "standardRef",
+          "recommendation"
+        ]
+      },
+      "ProgramInteraction": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "system",
+              "token",
+              "defi",
+              "governance",
+              "compute",
+              "custom",
+              "unknown"
+            ]
+          },
+          "invocationCount": {
+            "type": "integer"
+          },
+          "directCount": {
+            "type": "integer"
+          },
+          "cpiCount": {
+            "type": "integer"
+          },
+          "failedCount": {
+            "type": "integer"
+          },
+          "isUpgradeable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "upgradeAuthority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "upgradeAuthorityOnCurve": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isImmutable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "riskLevel": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "riskReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "programId",
+          "label",
+          "category",
+          "invocationCount",
+          "directCount",
+          "cpiCount",
+          "failedCount",
+          "isUpgradeable",
+          "upgradeAuthority",
+          "upgradeAuthorityOnCurve",
+          "isImmutable",
+          "riskLevel",
+          "riskReasons"
+        ]
+      },
+      "TouchedAccount": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "onCurve": {
+            "type": "boolean"
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/ExposureClass"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lamports": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "touchCount": {
+            "type": "integer"
+          },
+          "signerCount": {
+            "type": "integer"
+          },
+          "writableCount": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "onCurve",
+          "exposure",
+          "owner",
+          "lamports",
+          "touchCount",
+          "signerCount",
+          "writableCount",
+          "note"
+        ]
+      },
+      "TransactionSummary": {
+        "type": "object",
+        "properties": {
+          "signature": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer"
+          },
+          "blockTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failed"
+            ]
+          },
+          "feeLamports": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          },
+          "accountKeysCount": {
+            "type": "integer"
+          },
+          "loadedAddressesCount": {
+            "type": "integer"
+          },
+          "directProgramIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cpiProgramIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "signature",
+          "slot",
+          "blockTime",
+          "status",
+          "feeLamports",
+          "version",
+          "accountKeysCount",
+          "loadedAddressesCount",
+          "directProgramIds",
+          "cpiProgramIds",
+          "errorMessage"
+        ]
+      },
+      "ActivityBucket": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "cpiInvocations": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "total",
+          "success",
+          "failed",
+          "cpiInvocations"
+        ]
+      },
+      "CurveAnalysis": {
+        "type": "object",
+        "properties": {
+          "curveName": {
+            "type": "string"
+          },
+          "addressIsPublicKey": {
+            "type": "boolean"
+          },
+          "pdaOffCurveProtection": {
+            "type": "string"
+          },
+          "arxiv261213694Summary": {
+            "type": "string"
+          },
+          "secp256k1RecoverySeconds": {
+            "type": "integer"
+          },
+          "secp256k1QuantumMachines": {
+            "type": "integer"
+          },
+          "secp256k1ClassicalMachines": {
+            "type": "integer"
+          },
+          "ed25519EstimateStatus": {
+            "type": "string"
+          },
+          "hardwareCaveat": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "curveName",
+          "addressIsPublicKey",
+          "pdaOffCurveProtection",
+          "arxiv261213694Summary",
+          "secp256k1RecoverySeconds",
+          "secp256k1QuantumMachines",
+          "secp256k1ClassicalMachines",
+          "ed25519EstimateStatus",
+          "hardwareCaveat"
+        ]
+      },
+      "PqcStandardEntry": {
+        "type": "object",
+        "properties": {
+          "standardId": {
+            "type": "string"
+          },
+          "algorithm": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "signature",
+              "key_establishment"
+            ]
+          },
+          "stateful": {
+            "type": "boolean"
+          },
+          "signatureBytes": {
+            "type": "string"
+          },
+          "publicKeyBytes": {
+            "type": "string"
+          },
+          "solanaTxFit": {
+            "type": "string",
+            "enum": [
+              "fits_v1_4096",
+              "exceeds_v1_4096",
+              "not_applicable"
+            ]
+          },
+          "auditStatus": {
+            "type": "string"
+          },
+          "guidance": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "standardId",
+          "algorithm",
+          "role",
+          "stateful",
+          "signatureBytes",
+          "publicKeyBytes",
+          "solanaTxFit",
+          "auditStatus",
+          "guidance"
+        ]
+      },
+      "SolanaTxLimits": {
+        "type": "object",
+        "properties": {
+          "legacyTxBytes": {
+            "type": "integer"
+          },
+          "v1TxBytes": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "legacyTxBytes",
+          "v1TxBytes",
+          "note"
+        ]
+      },
+      "SolanaRoadmapMilestone": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "title",
+          "target",
+          "status",
+          "detail"
+        ]
+      },
+      "PqcAssessment": {
+        "type": "object",
+        "properties": {
+          "curveAnalysis": {
+            "$ref": "#/components/schemas/CurveAnalysis"
+          },
+          "standards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PqcStandardEntry"
+            }
+          },
+          "solanaLimits": {
+            "$ref": "#/components/schemas/SolanaTxLimits"
+          },
+          "solanaRoadmap": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SolanaRoadmapMilestone"
+            }
+          },
+          "aiThreatNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "curveAnalysis",
+          "standards",
+          "solanaLimits",
+          "solanaRoadmap",
+          "aiThreatNote"
+        ]
+      },
+      "ReceiptInput": {
+        "type": "object",
+        "required": [
+          "signature"
+        ],
+        "properties": {
+          "signature": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 88
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 44
+          }
+        }
+      },
+      "MainnetEvidence": {
+        "type": "object",
+        "required": [
+          "slot",
+          "payer",
+          "instructions"
+        ],
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "payer": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptInstruction"
+            }
+          }
+        }
+      },
+      "ObservatoryMetric": {
+        "type": "object",
+        "required": [
+          "value",
+          "source",
+          "observedAt",
+          "error"
+        ],
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ObservatoryEpoch": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "progressPercent",
+          "slotsRemaining",
+          "source",
+          "observedAt",
+          "error"
+        ],
+        "properties": {
+          "epoch": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progressPercent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "slotsRemaining": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ObservatorySample": {
+        "type": "object",
+        "required": [
+          "slot",
+          "transactions",
+          "slots",
+          "samplePeriodSeconds"
+        ],
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "transactions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "slots": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "samplePeriodSeconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ObservatoryThroughput": {
+        "type": "object",
+        "required": [
+          "transactionsPerSecond",
+          "totalTransactions",
+          "measuredSeconds",
+          "sampleCount",
+          "source",
+          "observedAt",
+          "error",
+          "samples"
+        ],
+        "properties": {
+          "transactionsPerSecond": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "totalTransactions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "measuredSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sampleCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObservatorySample"
+            }
+          }
+        }
+      },
+      "MainnetObservatory": {
+        "type": "object",
+        "required": [
+          "network",
+          "observedAt",
+          "slot",
+          "blockHeight",
+          "epoch",
+          "throughput",
+          "warnings"
+        ],
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet-beta"
+            ]
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/ObservatoryMetric"
+          },
+          "blockHeight": {
+            "$ref": "#/components/schemas/ObservatoryMetric"
+          },
+          "epoch": {
+            "$ref": "#/components/schemas/ObservatoryEpoch"
+          },
+          "throughput": {
+            "$ref": "#/components/schemas/ObservatoryThroughput"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReceiptInstruction": {
+        "type": "object",
+        "required": [
+          "program",
+          "accounts",
+          "data"
+        ],
+        "properties": {
+          "program": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": "string"
+          }
+        }
+      },
+      "SquadsInput": {
+        "type": "object",
+        "required": [
+          "address",
+          "network",
+          "authority",
+          "index"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 44
+          },
+          "network": {
+            "$ref": "#/components/schemas/SolanaNetwork"
+          },
+          "rpcUrl": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 44
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        }
+      },
+      "SquadsMember": {
+        "type": "object",
+        "required": [
+          "address",
+          "permissions",
+          "scheme",
+          "family"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "integer"
+          },
+          "scheme": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "classical",
+              "lattice",
+              "hash",
+              "unknown"
+            ]
+          }
+        }
+      },
+      "AuthoritiesInput": {
+        "type": "object",
+        "required": [
+          "network",
+          "addresses"
+        ],
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet-beta",
+              "devnet",
+              "testnet",
+              "custom"
+            ]
+          },
+          "rpcUrl": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 44
+            }
+          }
+        }
+      },
+      "AuthorityEntry": {
+        "type": "object",
+        "required": [
+          "address",
+          "kind",
+          "roles"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "program",
+              "mint",
+              "token-multisig",
+              "squads",
+              "missing",
+              "unsupported"
+            ]
+          },
+          "roles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AuthoritySnapshot": {
+        "type": "object",
+        "required": [
+          "network",
+          "genesisHash",
+          "slot",
+          "observedAt",
+          "entries"
+        ],
+        "properties": {
+          "network": {
+            "type": "string"
+          },
+          "genesisHash": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorityEntry"
+            }
+          }
+        }
+      },
+      "SquadsPolicy": {
+        "type": "object",
+        "required": [
+          "address",
+          "threshold",
+          "timeLock",
+          "controlled",
+          "members",
+          "partial"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "integer"
+          },
+          "timeLock": {
+            "type": "integer"
+          },
+          "controlled": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SquadsMember"
+            }
+          }
+        }
+      },
+      "WalletScanResponse": {
+        "type": "object",
+        "properties": {
+          "squads": {
+            "$ref": "#/components/schemas/SquadsPolicy"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "live"
+            ]
+          },
+          "scannedAt": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "rpcEndpoint": {
+            "type": "string"
+          },
+          "genesisHash": {
+            "type": "string",
+            "description": "Public Solana genesis hash reported by the scan RPC, omitted if unavailable.",
+            "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+          },
+          "wallet": {
+            "$ref": "#/components/schemas/WalletProfile"
+          },
+          "holdings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TokenHolding"
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/ScanCoverage"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ScanSummary"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecurityFinding"
+            }
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgramInteraction"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TouchedAccount"
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionSummary"
+            }
+          },
+          "activitySeries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityBucket"
+            }
+          },
+          "pqcAssessment": {
+            "$ref": "#/components/schemas/PqcAssessment"
+          }
+        },
+        "required": [
+          "mode",
+          "scannedAt",
+          "network",
+          "rpcEndpoint",
+          "wallet",
+          "holdings",
+          "coverage",
+          "summary",
+          "findings",
+          "programs",
+          "accounts",
+          "transactions",
+          "activitySeries",
+          "pqcAssessment"
+        ]
+      }
+    }
+  }
+}

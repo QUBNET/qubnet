@@ -20,7 +20,7 @@ test("share metadata has real Qubnet copy and absolute social image URLs", () =>
   assert.doesNotMatch(description, /built on Replit|update this description/i);
   assert.equal(metaContent("og:description"), description);
   assert.equal(metaContent("twitter:description"), description);
-  assert.match(metaContent("og:title"), /Solana Quantum Exposure/);
+  assert.match(metaContent("og:title"), /Solana Ed25519 Migration Checklist/);
   assert.equal(metaContent("twitter:title"), metaContent("og:title"));
   assert.equal(metaContent("og:url"), "https://qubnetzip.replit.app/");
   assert.equal(

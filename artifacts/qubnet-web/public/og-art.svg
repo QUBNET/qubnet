@@ -23,59 +23,59 @@
   <circle cx="91" cy="72" r="10" stroke="#F8F7F2" stroke-width="3"/>
   <path d="M98.5 79.5L106 87" stroke="#FF4A1C" stroke-width="4" stroke-linecap="square"/>
   <text x="133" y="75" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="3">QUBNET</text>
-  <text x="134" y="96" fill="#72777F" font-family="DejaVu Sans Mono, monospace" font-size="10" letter-spacing="2">SOLANA QUANTUM EXPOSURE</text>
+  <text x="134" y="96" fill="#72777F" font-family="DejaVu Sans Mono, monospace" font-size="10" letter-spacing="2">ED25519 MIGRATION CHECKLIST</text>
 
   <circle cx="76" cy="190" r="4" fill="#FF4A1C"/>
-  <text x="90" y="194" fill="#B83B1B" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700" letter-spacing="2">READ-ONLY CHAIN ANALYSIS</text>
+  <text x="90" y="194" fill="#B83B1B" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700" letter-spacing="2">FOR SOLANA TEAMS · READ-ONLY</text>
 
-  <text x="68" y="267" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">Solana quantum</text>
-  <text x="68" y="326" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">exposure, with</text>
-  <text x="68" y="385" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">clear evidence.</text>
+  <text x="68" y="267" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">What still</text>
+  <text x="68" y="326" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">depends on</text>
+  <text x="68" y="385" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">Ed25519?</text>
 
-  <text x="70" y="433" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">Analyze wallet and program authorities. Explore post-quantum</text>
-  <text x="70" y="460" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">identity proofs and Mainnet receipts—with a clear boundary</text>
-  <text x="70" y="487" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">between publication and on-chain verification.</text>
+  <text x="70" y="433" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">See which keys, authorities and multisigs still depend</text>
+  <text x="70" y="460" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">on Ed25519, before post-quantum registration opens.</text>
+  <text x="70" y="487" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17"></text>
 
   <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing=".8">
     <rect x="70" y="530" width="123" height="30" rx="3" fill="#F6F5F0" stroke="#C8C8C1"/>
-    <text x="84" y="549" fill="#414A59">PUBLIC RPC</text>
+    <text x="84" y="549" fill="#414A59">KEYS</text>
     <rect x="203" y="530" width="153" height="30" rx="3" fill="#F6F5F0" stroke="#C8C8C1"/>
-    <text x="217" y="549" fill="#414A59">LOCAL PQC PROOFS</text>
+    <text x="217" y="549" fill="#414A59">AUTHORITIES</text>
     <rect x="366" y="530" width="162" height="30" rx="3" fill="#F6F5F0" stroke="#C8C8C1"/>
-    <text x="380" y="549" fill="#414A59">MAINNET RECEIPTS</text>
+    <text x="380" y="549" fill="#414A59">MULTISIGS</text>
   </g>
 
   <rect x="690" y="80" width="442" height="470" rx="8" fill="url(#panel)"/>
   <rect x="690" y="80" width="442" height="470" rx="8" fill="url(#glow)"/>
   <path d="M690 145H1132" stroke="#364155"/>
-  <text x="724" y="119" fill="#F6F5F0" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700" letter-spacing="1.4">EVIDENCE, NOT ASSUMPTION</text>
+  <text x="724" y="119" fill="#F6F5F0" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700" letter-spacing="1.4">MIGRATION CHECKLIST</text>
   <circle cx="1090" cy="113" r="5" fill="#FF4A1C"/>
 
   <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">
-    <text x="724" y="178" fill="#FF704D">01 / OBSERVED</text>
-    <text x="724" y="201" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Public Solana RPC data</text>
-    <text x="724" y="222" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Reported slots, balances, authorities and activity</text>
+    <text x="724" y="178" fill="#FF704D">01 / KEYS</text>
+    <text x="724" y="201" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Which keys sign for you</text>
+    <text x="724" y="222" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Addresses held by an Ed25519 key pair</text>
   </g>
   <path d="M724 240H1098" stroke="#364155"/>
 
   <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">
-    <text x="724" y="273" fill="#FF704D">02 / LOCAL</text>
-    <text x="724" y="296" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Post-quantum identity proof</text>
-    <text x="724" y="317" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Experimental signing and local verification</text>
+    <text x="724" y="273" fill="#FF704D">02 / AUTHORITIES</text>
+    <text x="724" y="296" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Who can change your program</text>
+    <text x="724" y="317" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Upgrade, mint and freeze authorities</text>
   </g>
   <path d="M724 335H1098" stroke="#364155"/>
 
   <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">
-    <text x="724" y="368" fill="#FF704D">03 / MAINNET RECEIPT</text>
-    <text x="724" y="391" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Memo publication, finalized</text>
-    <text x="724" y="412" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Confirms a record hash was published—not PQ verification</text>
+    <text x="724" y="368" fill="#FF704D">03 / MULTISIGS</text>
+    <text x="724" y="391" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Who approves as a group</text>
+    <text x="724" y="412" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Members, threshold and time lock</text>
   </g>
 
   <rect x="718" y="443" width="386" height="77" rx="4" fill="#111827" stroke="#694538"/>
   <rect x="718" y="443" width="3" height="77" rx="1.5" fill="#FF4A1C"/>
-  <text x="739" y="468" fill="#FF704D" font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">ON-CHAIN PQ ENFORCEMENT</text>
-  <text x="739" y="494" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700">Not claimed as deployed</text>
+  <text x="739" y="468" fill="#FF704D" font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">SCOPE</text>
+  <text x="739" y="494" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700">Covers what a scan can read</text>
 
-  <text x="70" y="600" fill="#838992" font-family="DejaVu Sans Mono, monospace" font-size="9" letter-spacing="1.4">QUBNET · SOLANA QUANTUM EXPOSURE &amp; POST-QUANTUM IDENTITY</text>
+  <text x="70" y="600" fill="#838992" font-family="DejaVu Sans Mono, monospace" font-size="9" letter-spacing="1.4">QUBNET · THE MIGRATION CHECKLIST FOR SOLANA TEAMS</text>
   <text x="1128" y="600" text-anchor="end" fill="#838992" font-family="DejaVu Sans Mono, monospace" font-size="9" letter-spacing="1.2">QUBNETZIP.REPLIT.APP</text>
 </svg>

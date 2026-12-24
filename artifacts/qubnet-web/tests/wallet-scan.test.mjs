@@ -330,7 +330,7 @@ test("report renders with coverage, public-only controls, mint flags, standards 
   assert.match(render(Shell), /Redacted summary \(\.md\)/);
   assert.match(html, /Connect wallet/);
   assert.equal(html.match(/type="file"/g)?.length, 2);
-  assert.match(html, /Run live scan/);
+  assert.match(html, />Scan</);
   assert.match(html, /Scan coverage/i);
   assert.match(html, /Security findings/);
   assert.match(html, /sig0/);

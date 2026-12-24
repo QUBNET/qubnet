@@ -30,6 +30,8 @@ paths:
   /mainnet/blockhash:
     get:
       operationId: mainnetBlockhash
+      tags: [scan]
+      summary: Get a recent Mainnet blockhash
       responses:
         '200':
           description: Recent Mainnet blockhash for a memo
@@ -40,6 +42,8 @@ paths:
   /mainnet/receipt:
     post:
       operationId: mainnetReceipt
+      tags: [scan]
+      summary: Read finalized evidence for a Mainnet instruction
       requestBody:
         required: true
         content:
@@ -88,6 +92,8 @@ paths:
   /scan/squads:
     post:
       operationId: readSquads
+      tags: [scan]
+      summary: Read a Squads v4 voting policy for a linked vault
       requestBody:
         required: true
         content:
