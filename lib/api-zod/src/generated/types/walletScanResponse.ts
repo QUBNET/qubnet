@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ActivityBucket } from './activityBucket';
+import type { ControlledAccounts } from './controlledAccounts';
 import type { PqcAssessment } from './pqcAssessment';
 import type { ProgramInteraction } from './programInteraction';
 import type { ScanCoverage } from './scanCoverage';
@@ -19,6 +20,7 @@ import type { WalletProfile } from './walletProfile';
 import type { WalletScanResponseMode } from './walletScanResponseMode';
 
 export interface WalletScanResponse {
+  controlledAccounts?: ControlledAccounts;
   squads?: SquadsPolicy;
   mode: WalletScanResponseMode;
   scannedAt: string;

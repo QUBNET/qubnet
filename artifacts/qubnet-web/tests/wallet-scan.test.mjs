@@ -22,6 +22,7 @@ import Observatory from "../src/pages/observatory";
 import { readPublicKey, readStandardKey } from "../src/lib/wallet";
 import { mergeScan } from "../src/lib/merge-scan";
 import { scanWalletLive } from "../../api-server/src/lib/solana-scanner";
+import { findBn254Syscalls } from "../../api-server/src/lib/bn254";
 import { readMainnetObservatory } from "../../api-server/src/lib/mainnet-observatory";
 import { GetMainnetObservatoryResponse } from "@workspace/api-zod";
 import {
@@ -62,6 +63,19 @@ function rpc(t, opts = {}) {
     calls.push({ method, params, url });
     const ok = (result) => Response.json({ result });
     const rate = () => new Response("", { status: 429 });
+    if (method === "getProgramAccounts") {
+      if (opts.nonceRefused && params[0] === system && url !== "https://api.mainnet-beta.solana.com")
+        return Response.json({ error: { code: opts.nonceRefused } });
+      const offset = params[1].filters[1].memcmp.offset;
+      if (opts.controlled && params[0] === system)
+        return ok([{ pubkey: id(61), account: { lamports: 1500000, data: ["", "base64"] } }]);
+      if (opts.controlled) {
+        const data = Buffer.alloc(76);
+        data.set(decodeBase58(address), offset);
+        return ok([{ pubkey: id(60), account: { lamports: 2e9, data: [data.toString("base64"), "base64"] } }]);
+      }
+      return ok([]);
+    }
     if (method === "getGenesisHash")
       return opts.genesisFail ? rate() : ok(opts.genesisHash ?? id(42));
     if (method === "getAccountInfo")
@@ -736,4 +750,40 @@ test("the About page publishes the same weights the server applies", () => {
   const html = renderToStaticMarkup(createElement(About));
   assert.match(html, /max\(10, 100 − sum of deductions\)/);
   assert.match(html, /not affiliated with or endorsed by IBM or Solana/);
+});
+
+test("stake and nonce authorities are listed, and a refused search is never shown as none", async (t) => {
+  rpc(t, { controlled: true });
+  const found = await scanWalletLive(input);
+  assert.equal(found.controlledAccounts.stake[0].isWithdrawer, true);
+  assert.equal(found.controlledAccounts.nonceTotal, 1);
+  assert.ok(found.findings.some((f) => f.id === "wallet-stake-authority"));
+  assert.ok(found.findings.some((f) => f.id === "wallet-nonce-authority"));
+  t.mock.restoreAll();
+  rpc(t, { nonceRefused: -32010 });
+  const refused = await scanWalletLive(input);
+  assert.equal(refused.controlledAccounts.nonceChecked, false);
+  assert.ok(refused.coverage.warnings.some((w) => w.startsWith("Durable-nonce authorities not checked")));
+});
+
+test("only the provider's refusal sends a nonce search to the public endpoint", async (t) => {
+  process.env.SOLANA_RPC_URL = "https://rpc.example/key";
+  t.after(() => delete process.env.SOLANA_RPC_URL);
+  const calls = rpc(t, { nonceRefused: -32600 });
+  const r = await scanWalletLive({ ...input, network: "mainnet-beta" });
+  assert.equal(r.controlledAccounts.nonceChecked, true);
+  const other = calls.filter((c) => c.url !== process.env.SOLANA_RPC_URL);
+  assert.deepEqual(other.map((c) => [c.method, c.params[0]]), [["getProgramAccounts", system]]);
+});
+
+test("BN254 syscalls are found by symbol and by SBPF v3 hash", () => {
+  const elf = Buffer.alloc(128);
+  assert.deepEqual(findBn254Syscalls(elf), []);
+  elf.write("sol_alt_bn128_group_op", 64);
+  assert.deepEqual(findBn254Syscalls(elf), ["sol_alt_bn128_group_op"]);
+  const v3 = Buffer.alloc(128);
+  v3.writeUInt32LE(3, 48);
+  v3[64] = 0x85;
+  v3.writeUInt32LE(0xae0c318b, 68); // murmur3("sol_alt_bn128_group_op")
+  assert.deepEqual(findBn254Syscalls(v3), ["sol_alt_bn128_group_op"]);
 });

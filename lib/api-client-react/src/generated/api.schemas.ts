@@ -139,17 +139,48 @@ export interface ProgramInspectResponse {
   programs: ProgramSecurityProfile[];
 }
 
+export type TransactionAnalyzeRequestNetwork = typeof TransactionAnalyzeRequestNetwork[keyof typeof TransactionAnalyzeRequestNetwork];
+
+
+export const TransactionAnalyzeRequestNetwork = {
+  'mainnet-beta': 'mainnet-beta',
+  devnet: 'devnet',
+  testnet: 'testnet',
+  edgenet: 'edgenet',
+  custom: 'custom',
+} as const;
+
 export interface TransactionAnalyzeRequest {
   /**
      * @minLength 64
      * @maxLength 128
      */
   signature: string;
-  network: SolanaNetwork;
+  network: TransactionAnalyzeRequestNetwork;
   rpcUrl?: string;
 }
 
+export type TxPqcFitSchemesItem = {
+  name: string;
+  bytes: number;
+  /** @nullable */
+  bytesWithKey: number | null;
+};
+
+export type TxPqcFitSizeTargetsItem = {
+  bytes: number;
+  label: string;
+  status: string;
+};
+
 export interface TxPqcFit {
+  schemes?: TxPqcFitSchemesItem[];
+  sizeTargets?: TxPqcFitSizeTargetsItem[];
+  accountCount?: number;
+  accountLimit?: number;
+  /** @nullable */
+  instructionTraceCount?: number | null;
+  instructionTraceLimit?: number;
   wireEstimated?: boolean;
   wireBytes: number;
   txLimitBytes: number;
@@ -283,6 +314,7 @@ export interface SecurityFinding {
 }
 
 export interface TransactionAnalyzeResponse {
+  signatureSchemes?: string[];
   scannedAt: string;
   network: string;
   rpcEndpoint: string;
@@ -517,6 +549,7 @@ export interface SolanaRoadmapMilestone {
 }
 
 export interface PqcAssessment {
+  registryStatus?: string;
   curveAnalysis: CurveAnalysis;
   standards: PqcStandardEntry[];
   solanaLimits: SolanaTxLimits;
@@ -725,6 +758,56 @@ export interface SquadsPolicy {
   members: SquadsMember[];
 }
 
+export interface Bn254Input {
+  network: SolanaNetwork;
+  rpcUrl?: string;
+  /**
+     * @minItems 1
+     * @maxItems 25
+     */
+  programIds: string[];
+}
+
+export type Bn254ReportResultsItemStatus = typeof Bn254ReportResultsItemStatus[keyof typeof Bn254ReportResultsItemStatus];
+
+
+export const Bn254ReportResultsItemStatus = {
+  uses_bn254: 'uses_bn254',
+  not_found: 'not_found',
+  unreadable: 'unreadable',
+} as const;
+
+export type Bn254ReportResultsItem = {
+  programId: string;
+  status: Bn254ReportResultsItemStatus;
+  syscalls: string[];
+};
+
+export interface Bn254Report {
+  results: Bn254ReportResultsItem[];
+}
+
+export type ControlledAccountsStakeItem = {
+  address: string;
+  lamports: number;
+  isStaker: boolean;
+  isWithdrawer: boolean;
+};
+
+export type ControlledAccountsNonceItem = {
+  address: string;
+  lamports: number;
+};
+
+export interface ControlledAccounts {
+  stakeChecked: boolean;
+  nonceChecked: boolean;
+  stakeTotal: number;
+  nonceTotal: number;
+  stake: ControlledAccountsStakeItem[];
+  nonce: ControlledAccountsNonceItem[];
+}
+
 export type WalletScanResponseMode = typeof WalletScanResponseMode[keyof typeof WalletScanResponseMode];
 
 
@@ -733,6 +816,7 @@ export const WalletScanResponseMode = {
 } as const;
 
 export interface WalletScanResponse {
+  controlledAccounts?: ControlledAccounts;
   squads?: SquadsPolicy;
   mode: WalletScanResponseMode;
   scannedAt: string;

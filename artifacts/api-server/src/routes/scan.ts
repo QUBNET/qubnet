@@ -5,6 +5,7 @@ import {
   InspectProgramsBody,
   ScanWalletBody, ReadSquadsBody, ReadSquadsResponse,
   ReadAuthoritiesBody, ReadAuthoritiesResponse,
+  CheckBn254Body, CheckBn254Response,
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
@@ -14,6 +15,7 @@ import {
   scanWalletLive, linkedPolicy,
 } from "../lib/solana-scanner";
 import { readAuthorities } from "../lib/authorities";
+import { checkBn254 } from "../lib/bn254";
 
 const router: IRouter = Router();
 
@@ -25,6 +27,17 @@ router.post('/scan/authorities', async (req,res)=>{
     const message=err instanceof Error ? err.message : '';
     if(/Invalid|required|not permitted|must use/.test(message)) res.status(400).json({error:message});
     else res.status(502).json({error:'Unable to read authorities from RPC.'});
+  }
+});
+
+router.post('/scan/bn254', async (req,res)=>{
+  const parsed=CheckBn254Body.safeParse(req.body);
+  if(!parsed.success){res.status(400).json({error:'Provide 1 to 25 program IDs and a network.'});return;}
+  try {res.json(CheckBn254Response.parse(await checkBn254(parsed.data)));}
+  catch(err){
+    const message=err instanceof Error ? err.message : '';
+    if(/Invalid|required|not permitted|must use/.test(message)) res.status(400).json({error:message});
+    else res.status(502).json({error:'Unable to read programs from RPC.'});
   }
 });
 

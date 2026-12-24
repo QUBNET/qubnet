@@ -1,4 +1,5 @@
 import { VaultLink } from "@/components/squads";
+import { Bn254Panel } from "@/components/bn254";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Boxes, Lock, Unlock, HelpCircle, Search, RefreshCw, ShieldCheck } from "lucide-react";
@@ -404,6 +405,7 @@ export default function Programs() {
               <Stat label="Upgradeable" value={r.summary.upgradeableProgramsCount} tone={sevVar("medium")} />
               <Stat label="On-curve authority" value={onCurveAuthWallet} sub="single Ed25519 key can upgrade" tone={onCurveAuthWallet ? sevVar("high") : undefined} />
             </div>
+            <Bn254Panel key={`${r.wallet.address}-${r.network}`} programs={r.programs.filter((p) => p.category !== "system" && p.category !== "compute")} network={r.network as SolanaNetwork} rpcUrl={lastRequest?.rpcUrl} />
             {walletProgramsList.length === 0 && r.programs.length === 0 ? (
               <Empty icon={<Boxes className="h-4 w-4" />} title="No programs discovered" body="The scanned wallet window contains no program invocations." />
             ) : (

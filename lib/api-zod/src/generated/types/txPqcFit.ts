@@ -5,8 +5,17 @@
  * Qubnet read-only Solana wallet and post-quantum security analysis API
  * OpenAPI spec version: 0.1.0
  */
+import type { TxPqcFitSchemesItem } from './txPqcFitSchemesItem';
+import type { TxPqcFitSizeTargetsItem } from './txPqcFitSizeTargetsItem';
 
 export interface TxPqcFit {
+  schemes?: TxPqcFitSchemesItem[];
+  sizeTargets?: TxPqcFitSizeTargetsItem[];
+  accountCount?: number;
+  accountLimit?: number;
+  /** @nullable */
+  instructionTraceCount?: number | null;
+  instructionTraceLimit?: number;
   wireEstimated?: boolean;
   wireBytes: number;
   txLimitBytes: number;

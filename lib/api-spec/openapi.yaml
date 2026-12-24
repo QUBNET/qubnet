@@ -107,6 +107,24 @@ paths:
               schema: { $ref: '#/components/schemas/SquadsPolicy' }
         '400': { description: Invalid multisig or vault link }
         '502': { description: RPC unavailable }
+  /scan/bn254:
+    post:
+      operationId: checkBn254
+      tags: [scan]
+      summary: Check deployed program bytecode for BN254 (alt_bn128) syscalls
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Bn254Input' }
+      responses:
+        '200':
+          description: One result per program
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bn254Report' }
+        '400': { description: Invalid request }
+        '502': { description: RPC unavailable }
   /scan/wallet:
     post:
       operationId: scanWallet
@@ -443,7 +461,8 @@ components:
           minLength: 64
           maxLength: 128
         network:
-          $ref: "#/components/schemas/SolanaNetwork"
+          type: string
+          enum: [mainnet-beta, devnet, testnet, edgenet, custom]
         rpcUrl:
           type: string
       required:
@@ -453,6 +472,28 @@ components:
     TxPqcFit:
       type: object
       properties:
+        schemes:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              bytes: { type: integer }
+              bytesWithKey: { type: [integer, "null"] }
+            required: [name, bytes, bytesWithKey]
+        sizeTargets:
+          type: array
+          items:
+            type: object
+            properties:
+              bytes: { type: integer }
+              label: { type: string }
+              status: { type: string }
+            required: [bytes, label, status]
+        accountCount: { type: integer }
+        accountLimit: { type: integer }
+        instructionTraceCount: { type: [integer, "null"] }
+        instructionTraceLimit: { type: integer }
         wireEstimated: { type: boolean }
         wireBytes:
           type: integer
@@ -608,6 +649,9 @@ components:
     TransactionAnalyzeResponse:
       type: object
       properties:
+        signatureSchemes:
+          type: array
+          items: { type: string }
         scannedAt:
           type: string
         network:
@@ -1182,6 +1226,7 @@ components:
     PqcAssessment:
       type: object
       properties:
+        registryStatus: { type: string }
         curveAnalysis:
           $ref: "#/components/schemas/CurveAnalysis"
         standards:
@@ -1339,9 +1384,60 @@ components:
         members:
           type: array
           items: { $ref: '#/components/schemas/SquadsMember' }
+    Bn254Input:
+      type: object
+      properties:
+        network: { $ref: '#/components/schemas/SolanaNetwork' }
+        rpcUrl: { type: string }
+        programIds:
+          type: array
+          items: { type: string }
+          minItems: 1
+          maxItems: 25
+      required: [network, programIds]
+    Bn254Report:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              programId: { type: string }
+              status: { type: string, enum: [uses_bn254, not_found, unreadable] }
+              syscalls: { type: array, items: { type: string } }
+            required: [programId, status, syscalls]
+      required: [results]
+    ControlledAccounts:
+      type: object
+      properties:
+        stakeChecked: { type: boolean }
+        nonceChecked: { type: boolean }
+        stakeTotal: { type: integer }
+        nonceTotal: { type: integer }
+        stake:
+          type: array
+          items:
+            type: object
+            properties:
+              address: { type: string }
+              lamports: { type: integer }
+              isStaker: { type: boolean }
+              isWithdrawer: { type: boolean }
+            required: [address, lamports, isStaker, isWithdrawer]
+        nonce:
+          type: array
+          items:
+            type: object
+            properties:
+              address: { type: string }
+              lamports: { type: integer }
+            required: [address, lamports]
+      required: [stakeChecked, nonceChecked, stakeTotal, nonceTotal, stake, nonce]
     WalletScanResponse:
       type: object
       properties:
+        controlledAccounts: { $ref: '#/components/schemas/ControlledAccounts' }
         squads: { $ref: '#/components/schemas/SquadsPolicy' }
         mode:
           type: string

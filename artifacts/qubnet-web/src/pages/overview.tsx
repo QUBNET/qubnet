@@ -1,4 +1,5 @@
 import { MigrationChecklist } from "@/components/migration-checklist";
+import { ControlledAccountsPanel } from "@/components/controlled-accounts";
 import { ReportComparison } from "@/components/report-comparison";
 import { Policy } from "@/components/squads";
 import { RiskExplainer } from "@/components/risk-explainer";
@@ -139,6 +140,7 @@ export default function Overview() {
       ) : (
         <div className={cn("space-y-3 transition-opacity", isScanning && "opacity-50 pointer-events-none")}>
           <MigrationChecklist report={r} rpcUrl={lastRequest?.rpcUrl} />
+          {r.controlledAccounts && <ControlledAccountsPanel data={r.controlledAccounts} />}
 
           {/* Executive summary */}
           <section className="rise border border-card-border bg-card rounded-sm grid lg:grid-cols-[300px_1fr]">
@@ -227,10 +229,10 @@ export default function Overview() {
                 </p>
               </div>
               <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
-                <div className="font-mono text-[10px] uppercase text-muted-foreground">2 · PQ Key Registry (planned)</div>
-                <div className="font-semibold">Multi-scheme backup commitment</div>
+                <div className="font-mono text-[10px] uppercase text-muted-foreground">2 · PQ Key Registry (demo)</div>
+                <div className="font-semibold">Do not register yet</div>
                 <p className="text-muted-foreground leading-snug">
-                  Plan to register a 32-byte Merkle root (~0.0014 SOL refundable deposit) combining a compact lattice key (Falcon-512 / ML-DSA-44) and a hash-based backup (SLH-DSA-128s) for cryptographic agility.
+                  {r.pqcAssessment.registryStatus}
                 </p>
               </div>
               <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">

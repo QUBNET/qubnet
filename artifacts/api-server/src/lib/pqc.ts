@@ -32,9 +32,9 @@ export function buildPqcAssessment(): PqcAssessment {
         publicKeyBytes: "897 bytes (1,024 B prepared on-chain)",
         solanaTxFit: "fits_v1_4096",
         auditStatus:
-          "NIST FN-DSA draft standard. Used in Anza's live 18.4k TPS Agave PQ prototype cluster, Solana's planned PQ Key Registry, and Blueshift Vector (solana-falcon512, ~170k CU advance; verify-only port, no independent audit).",
+          "NIST FN-DSA draft standard. Used in Anza's live 18.4k TPS Agave PQ prototype cluster, the demo PQ key registry, and Blueshift Vector (solana-falcon512, ~170k CU advance; verify-only port, no independent audit).",
         guidance:
-          "Most compact post-quantum signature scheme on Solana: fits comfortably inside both legacy (1,232 B) for simple txs and v1 (4,096 B) for complex txs. Pair with a hash-based backup in the PQ Key Registry for cryptographic agility.",
+          "Most compact post-quantum signature scheme on Solana: fits comfortably inside both legacy (1,232 B) for simple txs and v1 (4,096 B) for complex txs. A hash-based backup adds a second mathematical family.",
       },
       {
         standardId: "NIST FIPS 204",
@@ -45,7 +45,7 @@ export function buildPqcAssessment(): PqcAssessment {
         publicKeyBytes: "1,312 – 2,592 bytes (ML-DSA-44: 1,312 B)",
         solanaTxFit: "fits_v1_4096",
         auditStatus:
-          "Finalized NIST federal standard (FIPS 204). Planned for Solana's PQ Key Registry (targeted February 2027) and live in Blueshift Vector (solana-ml-dsa, ~262k CU advance, 21,932 B account); Solana verifiers currently lack independent audits.",
+          "Finalized NIST federal standard (FIPS 204). Used by the demo PQ key registry and live in Blueshift Vector (solana-ml-dsa, ~262k CU advance, 21,932 B account); Solana verifiers currently lack independent audits.",
         guidance:
           "Primary finalized stateless lattice signature standard. ML-DSA-44 (2,420 B) exceeds Solana's 1,232 B legacy limit and fits inside v1 (4,096 B) when static account counts stay within budget (note: v1 does not support ALTs). That assumes the 1,312 B public key is already stored on-chain; carrying it too uses 3,732 B and leaves 364 B for everything else.",
       },
@@ -84,7 +84,7 @@ export function buildPqcAssessment(): PqcAssessment {
         publicKeyBytes: "32 – 64 bytes (128s: 32 B)",
         solanaTxFit: "exceeds_v1_4096",
         auditStatus:
-          "Finalized NIST federal standard (FIPS 205). Planned as the conservative hash-based recovery option in Solana's PQ Key Registry; RustCrypto slh-dsa warns of high stack usage and is unaudited.",
+          "Finalized NIST federal standard (FIPS 205). Used as the hash-based option in the demo PQ key registry; RustCrypto slh-dsa warns of high stack usage and is unaudited.",
         guidance:
           "Zero signing state and pure hash-function assumptions, making it the strongest hedge against lattice cryptanalysis. Even SLH-DSA-128s (7,856 B) exceeds today's 4,096 B v1 cap, motivating Anza's planned post-4,096 B transaction size increase.",
       },
@@ -107,6 +107,8 @@ export function buildPqcAssessment(): PqcAssessment {
       v1TxBytes: 4096,
       note: "Solana legacy/v0 transactions cap at 1,232 bytes. Transaction v1 (SIMD-0385, live on Mainnet since epoch 1035 / Sept 2026) raises the limit to 4,096 bytes and embeds compute, heap, loaded-data, and priority-fee limits in the message header — however, v1 transactions do NOT support Address Lookup Tables (ALTs). Solana's roadmap targets 8 KB in January 2027 and 12 KB in February 2027.",
     },
+    registryStatus:
+      "Do not register anything yet. The PQ key registry is an unaudited demo with no fixed program ID. SIMD-0782, a separate proposal that would have used it for a Q-Day cutover, was closed without merging on 22 Dec 2026. Treat any site, message or person asking you to register keys, or for a seed phrase, as a likely scam.",
     solanaRoadmap: [
       {
         phase: "Shipped",
@@ -122,7 +124,7 @@ export function buildPqcAssessment(): PqcAssessment {
         target: "February 2027",
         status: "planned",
         detail:
-          "Native program lets wallets commit a 32-byte Merkle root of multi-scheme backup keys (Falcon-512, ML-DSA-44, SLH-DSA-128s) for ~0.0014 SOL refundable deposit. SIMD-0579 (Keccak-p1600) halves on-chain PQ verification cost.",
+          "A proposed registry would let wallets commit a 32-byte Merkle root of backup keys (Falcon-512, ML-DSA-44, SLH-DSA-128s). Today it is an unaudited demo: do not register anything yet.",
       },
       {
         phase: "Phase 1 — Recovery",
@@ -150,6 +152,6 @@ export function buildPqcAssessment(): PqcAssessment {
       },
     ],
     aiThreatNote:
-      "Dual Quantum + AI Threat (Nov-Dec 2026): Anthropic's Nov 30, 2026 AI-discovered lattice cryptanalysis shows an asymptotically faster quantum attack on structured lattices (Falcon / ML-DSA family). While concrete cost remains far too large to threaten current parameters today and does not affect Ed25519, BLS12-381, or hash-based schemes, it prompted the Dec 1 NSA advisory, Dec 2 joint tech statement, and Solana's multi-scheme PQ Key Registry strategy: register both lattice and hash-based (SLH-DSA) backup keys rather than betting on a single mathematical family.",
+      "Dual Quantum + AI Threat (Nov-Dec 2026): Anthropic's Nov 30, 2026 AI-discovered lattice cryptanalysis shows an asymptotically faster quantum attack on structured lattices (Falcon / ML-DSA family). While concrete cost remains far too large to threaten current parameters today and does not affect Ed25519, BLS12-381, or hash-based schemes, it prompted the Dec 1 NSA advisory, Dec 2 joint tech statement, and interest in keeping both lattice and hash-based (SLH-DSA) options rather than relying on one mathematical family.",
   };
 }

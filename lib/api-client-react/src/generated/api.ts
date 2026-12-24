@@ -28,6 +28,8 @@ import type {
   AddressClassifyRequest,
   AuthoritiesInput,
   AuthoritySnapshot,
+  Bn254Input,
+  Bn254Report,
   ErrorResponse,
   HealthStatus,
   MainnetBlockhash200,
@@ -215,6 +217,9 @@ export const getMainnetBlockhashUrl = () => {
   return `/api/mainnet/blockhash`
 }
 
+/**
+ * @summary Get a recent Mainnet blockhash
+ */
 export const mainnetBlockhash = async ( options?: Parameters<typeof customFetch>[1]): Promise<MainnetBlockhash200> => {
 
   return customFetch<MainnetBlockhash200>(getMainnetBlockhashUrl(),
@@ -259,6 +264,7 @@ export type MainnetBlockhashQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type MainnetBlockhashQueryError = ErrorType<void>
 
 
+/** @summary Get a recent Mainnet blockhash */
 export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -269,6 +275,7 @@ export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a recent Mainnet blockhash */
 export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -279,10 +286,12 @@ export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a recent Mainnet blockhash */
 export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a recent Mainnet blockhash */
 export function useMainnetBlockhash<TData = Awaited<ReturnType<typeof mainnetBlockhash>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mainnetBlockhash>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -309,6 +318,9 @@ export const getMainnetReceiptUrl = () => {
   return `/api/mainnet/receipt`
 }
 
+/**
+ * @summary Read finalized evidence for a Mainnet instruction
+ */
 export const mainnetReceipt = async (receiptInput: ReceiptInput, options?: Parameters<typeof customFetch>[1]): Promise<MainnetEvidence> => {
 
   return customFetch<MainnetEvidence>(getMainnetReceiptUrl(),
@@ -358,7 +370,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MainnetReceiptMutationError = ErrorType<void>
     export type MainnetReceiptMutationVariables = {data: BodyType<ReceiptInput>}
 
-    export const useMainnetReceipt = <TError = ErrorType<void>,
+    /** @summary Read finalized evidence for a Mainnet instruction */
+export const useMainnetReceipt = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mainnetReceipt>>, TError,MainnetReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof mainnetReceipt>>,
@@ -563,6 +576,9 @@ export const getReadSquadsUrl = () => {
   return `/api/scan/squads`
 }
 
+/**
+ * @summary Read a Squads v4 voting policy for a linked vault
+ */
 export const readSquads = async (squadsInput: SquadsInput, options?: Parameters<typeof customFetch>[1]): Promise<SquadsPolicy> => {
 
   return customFetch<SquadsPolicy>(getReadSquadsUrl(),
@@ -612,7 +628,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ReadSquadsMutationError = ErrorType<void>
     export type ReadSquadsMutationVariables = {data: BodyType<SquadsInput>}
 
-    export const useReadSquads = <TError = ErrorType<void>,
+    /** @summary Read a Squads v4 voting policy for a linked vault */
+export const useReadSquads = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSquads>>, TError,ReadSquadsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof readSquads>>,
@@ -621,6 +638,78 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getReadSquadsMutationOptions(options), queryClient);
+    }
+
+export const getCheckBn254Url = () => {
+
+
+
+
+  return `/api/scan/bn254`
+}
+
+/**
+ * @summary Check deployed program bytecode for BN254 (alt_bn128) syscalls
+ */
+export const checkBn254 = async (bn254Input: Bn254Input, options?: Parameters<typeof customFetch>[1]): Promise<Bn254Report> => {
+
+  return customFetch<Bn254Report>(getCheckBn254Url(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(bn254Input)
+  }
+);}
+
+
+
+
+
+export const getCheckBn254MutationKey = () => ['checkBn254'] as const;
+
+export const getCheckBn254MutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkBn254>>, TError,CheckBn254MutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkBn254>>, TError,CheckBn254MutationVariables, TContext> => {
+
+const mutationKey = getCheckBn254MutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkBn254>>, CheckBn254MutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkBn254(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckBn254MutationResult = NonNullable<Awaited<ReturnType<typeof checkBn254>>>
+    export type CheckBn254MutationBody = BodyType<Bn254Input>
+    export type CheckBn254MutationError = ErrorType<void>
+    export type CheckBn254MutationVariables = {data: BodyType<Bn254Input>}
+
+    /** @summary Check deployed program bytecode for BN254 (alt_bn128) syscalls */
+export const useCheckBn254 = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkBn254>>, TError,CheckBn254MutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkBn254>>,
+        TError,
+        CheckBn254MutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckBn254MutationOptions(options), queryClient);
     }
 
 export const getScanWalletUrl = () => {

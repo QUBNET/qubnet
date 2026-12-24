@@ -43,6 +43,7 @@ import {
 import { buildPqcAssessment } from "./pqc";
 import { mainnetRpcUrl, rpcCall } from "./rpc";
 import { groupTokenFindings } from "./group-findings";
+import { readControlledAccounts } from "./controlled-accounts";
 
 export { rpcCall };
 
@@ -116,6 +117,7 @@ function inspectAddressCurveStatus(
 const NETWORK_RPC_URLS: Record<string, string> = {
   devnet: "https://api.devnet.solana.com",
   testnet: "https://api.testnet.solana.com",
+  edgenet: "https://edgenet.solana.com",
 };
 
 const RISKY_TOKEN_2022_EXTENSIONS = new Set([
@@ -956,7 +958,7 @@ function buildSecurityAnalysis(
       evidence: `Account owner is ${wallet.owner}.`,
       standardRef: "Solana Quantumglow Roadmap",
       recommendation:
-        "Register multi-scheme PQ backup keys for the stake/withdraw/authorized-voter keys once the PQ Key Registry launches.",
+        "List the stake, withdraw and authorized-voter keys now. Do not register anything yet: the PQ key registry is an unaudited demo with no official program address.",
     });
   }
 
@@ -1288,7 +1290,7 @@ export async function scanWalletLive(
           try {
             details[index] = await rpcCall<RawParsedTx | null>(rpcUrl, "getTransaction", [
               pageSigs[index].signature,
-              { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
+              { encoding: "jsonParsed", maxSupportedTransactionVersion: 2 },
             ]);
           } catch (e) {
             errors++;
@@ -1591,6 +1593,42 @@ export async function scanWalletLive(
     }
   }
 
+  const controlledAccounts = await readControlledAccounts(rpcUrl, req.network, address, warnings);
+  const withdrawable = controlledAccounts.stake.filter((s) => s.isWithdrawer);
+  const sol = (list: { lamports: number }[]) =>
+    (list.reduce((n, a) => n + a.lamports, 0) / 1e9).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  const addFinding = (
+    id: string,
+    severity: "medium" | "low",
+    title: string,
+    description: string,
+    evidence: string,
+    recommendation: string,
+  ) =>
+    findings.push({ id, scope: "wallet", severity, title, description, evidence, recommendation, affectedAddress: address, affectedLabel: "Scanned address", standardRef: "Solana account authorities" });
+  if (controlledAccounts.stake.length)
+    addFinding(
+      "wallet-stake-authority",
+      withdrawable.length ? "medium" : "low",
+      withdrawable.length
+        ? `Withdraw authority over ${withdrawable.length} stake account(s)`
+        : `Staker authority over ${controlledAccounts.stake.length} stake account(s)`,
+      "Stake authorities are separate from the wallet balance. Whoever holds the withdraw authority can take the stake once it is deactivated.",
+      `${controlledAccounts.stakeTotal} stake account(s) name this address; ${sol(withdrawable)} SOL in listed accounts where it can withdraw.`,
+      "Include these in a migration plan. Changing the stake and withdraw authority moves control without moving the stake.",
+    );
+  if (controlledAccounts.nonce.length)
+    addFinding(
+      "wallet-nonce-authority",
+      "low",
+      `Authority over ${controlledAccounts.nonceTotal} durable-nonce account(s)`,
+      "The nonce authority can advance, withdraw or reassign the nonce account. Solana has proposed removing durable nonces.",
+      `${controlledAccounts.nonceTotal} nonce account(s), ${sol(controlledAccounts.nonce)} SOL in listed accounts.`,
+      "Include these in a migration plan, and close nonce accounts you no longer use.",
+    );
+  const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+  findings.sort((a, b) => rank[a.severity] - rank[b.severity]);
+
   const summary = { ...buildSummary(
     findings,
     overallRiskLevel === "low" && findings.some((f) => f.severity === "medium")
@@ -1610,6 +1648,7 @@ export async function scanWalletLive(
     rpcEndpoint: sanitizeRpcLabel(req.network, rpcUrl),
     ...(genesisHash ? { genesisHash } : {}),
     wallet,
+    controlledAccounts,
     ...(squads ? { squads } : {}),
     holdings,
     coverage: {
@@ -1957,7 +1996,8 @@ export async function analyzeTransactionLive(
   const signature = req.signature.trim();
   let decodedSig: Uint8Array;
   try {
-    decodedSig = decodeBase58(signature);
+    // v2 transaction IDs on Edgenet are 32-byte hashes written as hex.
+    decodedSig = /^[0-9a-f]{64}$/.test(signature) ? new Uint8Array(64) : decodeBase58(signature);
   } catch {
     throw new Error("Invalid Base58 transaction signature");
   }
@@ -1972,12 +2012,12 @@ export async function analyzeTransactionLive(
   const [parsedTx, rawWireTx] = await Promise.all([
     rpcCall<RawParsedFullTx | null>(rpcUrl, "getTransaction", [
       signature,
-      { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 },
+      { encoding: "jsonParsed", maxSupportedTransactionVersion: 2 },
     ]),
     rpcCall<{ transaction?: [string, string] } | null>(
       rpcUrl,
       "getTransaction",
-      [signature, { encoding: "base64", maxSupportedTransactionVersion: 1 }],
+      [signature, { encoding: "base64", maxSupportedTransactionVersion: 2 }],
     ).catch(() => null),
   ]);
 
@@ -2006,11 +2046,21 @@ export async function analyzeTransactionLive(
     wireBytes = signaturesCount * 64 + keyCount * 32 + 64;
   }
 
-  const txLimitBytes = version === "1" ? 4096 : 1232;
+  const txLimitBytes =
+    version === "1" || version === "2" ? (req.network === "edgenet" ? 8192 : 4096) : 1232;
+  // v2 (SIMD-0759) lists each signature with its scheme, and ML-DSA entries also carry the key.
+  const signatureLengths =
+    version === "2"
+      ? (parsedTx.transaction.signatures ?? []).map((s) => decodeBase58(s).length)
+      : Array<number>(signaturesCount).fill(64);
+  const signatureSchemes = signatureLengths.map((n) =>
+    n === 3734 ? "ML-DSA-44" : n === 64 || n === 65 ? "Ed25519" : "unknown",
+  );
+  const signatureBytes = signatureLengths.reduce((a, b) => a + b, 0);
   const remainingBytes = Math.max(0, txLimitBytes - wireBytes);
   const supportsAlt = version === "0";
   // Replacing each 64-byte Ed25519 signature with a PQC signature against the 4,096 B v1 limit
-  const basePayloadWithoutSigs = Math.max(0, wireBytes - signaturesCount * 64);
+  const basePayloadWithoutSigs = Math.max(0, wireBytes - signatureBytes);
   const falcon512Total = basePayloadWithoutSigs + signaturesCount * 666;
   const vectorWinternitzTotal = basePayloadWithoutSigs + signaturesCount * 849;
   const vectorXmssTotal = basePayloadWithoutSigs + signaturesCount * 1037;
@@ -2036,8 +2086,35 @@ export async function analyzeTransactionLive(
   const slhDsaFitsWithKey = slhDsaWithKey <= 4096;
   const keyNote = ` These sizes assume each public key is already stored on-chain. Carried in the transaction, Falcon-512 is ~${falcon512WithKey.toLocaleString()} B (${falcon512FitsWithKey ? "fits" : "over"}) and ML-DSA-44 ~${mlDsa44WithKey.toLocaleString()} B (${mlDsa44FitsWithKey ? "fits" : "over"}).`;
 
+  const scheme = (name: string, signature: number, publicKey: number | null) => ({
+    name,
+    bytes: basePayloadWithoutSigs + signaturesCount * signature,
+    bytesWithKey: publicKey === null ? null : basePayloadWithoutSigs + signaturesCount * (signature + publicKey),
+  });
+  const schemes = [
+    scheme("Falcon-512 (666 B)", 666, 897),
+    scheme("Winternitz, stateful (849 B)", 849, null),
+    scheme("Vector XMSS, stateful (1,037 B)", 1037, null),
+    scheme("ML-DSA-44 (2,420 B)", 2420, 1312),
+    scheme("ML-DSA-65 (3,309 B)", 3309, 1952),
+    scheme("RFC 8391 XMSS, stateful (~2,500 B)", 2500, 68),
+    scheme("SLH-DSA-128s (7,856 B)", 7856, 32),
+  ];
+  const sizeTargets = [
+    { bytes: 4096, label: "4,096 B", status: "live on Mainnet" },
+    { bytes: 8192, label: "8,192 B", status: "targeted Jan 2027" },
+    { bytes: 12288, label: "12,288 B", status: "targeted Feb 2027" },
+  ];
+  const inner = parsedTx.meta?.innerInstructions;
+  const instructionTraceCount = Array.isArray(inner)
+    ? (parsedTx.transaction.message.instructions?.length ?? 0) +
+      inner.reduce((n, group) => n + (group.instructions?.length ?? 0), 0)
+    : null;
+
   const v1HeaderLimitsNote =
-    version === "1"
+    version === "2"
+      ? "Transaction v2 (SIMD-0759) gives each signature a scheme, including ML-DSA-44. It runs on Edgenet, not on Mainnet, and does not support Address Lookup Tables."
+      : version === "1"
       ? "Solana v1 (SIMD-0385) embeds compute units, loaded account data, heap, and priority fee directly in the message header (not as Compute Budget instructions) and does NOT support Address Lookup Tables (ALTs)."
       : version === "0"
         ? "Solana v0 supports Address Lookup Tables (ALTs) but is capped at 1,232 bytes. Migrating to v1 raises the cap to 4,096 bytes, though v1 does not support ALTs."
@@ -2055,7 +2132,9 @@ export async function analyzeTransactionLive(
     : falcon512Fits
       ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), compact PQ schemes fit inside Solana's 4,096 B v1 cap (${fitSummaryParts.join(", ")}), while FIPS 204 ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B) and SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceed 4,096 B. Note: v1 transactions do not support ALTs, so fitting ML-DSA-44 requires reducing static accounts, splitting instructions, or waiting for Solana's planned 2027 size increases.`
       : `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), even Falcon-512 (~${falcon512Total.toLocaleString()} B) exceeds Solana's current 4,096 B v1 limit without reducing static accounts or splitting instructions (v1 does not support ALTs).`;
-  const pqcFitNote = sizeNote + keyNote;
+  const pqcFitNote = signatureSchemes.includes("ML-DSA-44")
+    ? `This ${wireBytes.toLocaleString()} B v2 transaction already carries ${signatureSchemes.join(" + ")} signatures. The table shows what its size would be with each scheme instead. v2 is not live on Mainnet.`
+    : sizeNote + keyNote;
 
   // Build accounts list with pre/post lamports and RFC 8032 + SIMD-0376 curve classification
   const preBalances = parsedTx.meta?.preBalances ?? [];
@@ -2093,6 +2172,14 @@ export async function analyzeTransactionLive(
       signers.push(cls);
     }
   }
+
+  signatureSchemes.forEach((s, i) => {
+    if (s !== "ML-DSA-44" || !accounts[i]) return;
+    const note = "ML-DSA-44 typed signer (SIMD-0759): an off-curve address derived from a post-quantum public key.";
+    accounts[i].note = note;
+    const signer = signers.find((w) => w.address === accounts[i].address);
+    if (signer) signer.note = note;
+  });
 
   let idx = staticKeys.length;
   for (const addr of parsedTx.meta?.loadedAddresses?.writable ?? []) {
@@ -2279,8 +2366,9 @@ export async function analyzeTransactionLive(
     try {
       const inspected = await inspectProgramsLive({
         programIds: progIdList,
-        network: req.network,
-        rpcUrl: req.rpcUrl,
+        ...(req.network === "edgenet"
+          ? { network: "custom" as const, rpcUrl }
+          : { network: req.network, rpcUrl: req.rpcUrl }),
       });
       programs = inspected.programs;
     } catch {
@@ -2493,7 +2581,7 @@ export async function analyzeTransactionLive(
         evidence: `Program ${pid} invoked in slot ${parsedTx.slot}.`,
         standardRef: "Solana Quantumglow (End of 2027)",
         recommendation:
-          "Prepare PQ Key Registry backup commitments for stake and vote authorities ahead of Quantumglow.",
+          "List your stake and vote authorities ahead of Quantumglow. Do not register anything yet: the PQ key registry is an unaudited demo.",
       });
     }
   }
@@ -2519,6 +2607,19 @@ export async function analyzeTransactionLive(
       : "Note that Solana v1 does NOT support Address Lookup Tables (ALTs). Reduce static accounts, split account-heavy instructions, use Falcon-512 (666 B), or plan for Solana's 2027 transaction size increases.",
   });
 
+  if (signatureSchemes.includes("ML-DSA-44")) {
+    // The sizing text above is about replacing Ed25519 signatures; this one already did.
+    const sizing = findings.find((f) => f.id === "tx-pqc-sizing")!;
+    Object.assign(sizing, {
+      severity: "info",
+      title: "Signed with ML-DSA-44 in a v2 transaction",
+      description: pqcFitNote,
+      evidence: `wireBytes=${wireBytes}, signatureSchemes=${signatureSchemes.join(",")}.`,
+      standardRef: "NIST FIPS 204 / SIMD-0759",
+      recommendation: "Use this to inspect the format. A test-cluster transaction says nothing about Mainnet protection.",
+    });
+  }
+
   const severityOrder: Record<string, number> = {
     critical: 0,
     high: 1,
@@ -2543,7 +2644,14 @@ export async function analyzeTransactionLive(
     feeLamports: parsedTx.meta?.fee ?? 0,
     computeUnitsConsumed: parsedTx.meta?.computeUnitsConsumed ?? null,
     signaturesCount,
+    signatureSchemes,
     pqcFit: {
+      schemes,
+      sizeTargets,
+      accountCount: accounts.length,
+      accountLimit: 64,
+      instructionTraceCount,
+      instructionTraceLimit: 64,
       wireBytes,
       wireEstimated: !rawWireTx?.transaction?.[0],
       txLimitBytes,

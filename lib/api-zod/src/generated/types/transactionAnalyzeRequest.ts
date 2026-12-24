@@ -5,7 +5,7 @@
  * Qubnet read-only Solana wallet and post-quantum security analysis API
  * OpenAPI spec version: 0.1.0
  */
-import type { SolanaNetwork } from './solanaNetwork';
+import type { TransactionAnalyzeRequestNetwork } from './transactionAnalyzeRequestNetwork';
 
 export interface TransactionAnalyzeRequest {
   /**
@@ -13,6 +13,6 @@ export interface TransactionAnalyzeRequest {
      * @maxLength 128
      */
   signature: string;
-  network: SolanaNetwork;
+  network: TransactionAnalyzeRequestNetwork;
   rpcUrl?: string;
 }

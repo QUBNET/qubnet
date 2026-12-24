@@ -70,7 +70,7 @@ router.post("/mainnet/receipt", async (req, res) => {
       {
         encoding: "json",
         commitment: "finalized",
-        maxSupportedTransactionVersion: 1,
+        maxSupportedTransactionVersion: 2,
       },
     ]);
     if (

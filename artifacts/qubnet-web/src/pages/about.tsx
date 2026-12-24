@@ -30,7 +30,7 @@ export default function About() {
       <Panel kicker="01" title="What it is">
         <div className="space-y-2">
           <p>Qubnet is the migration checklist for Solana teams: a read-only tool that shows which keys, authorities and multisigs still depend on Ed25519. Paste a public address or connect a wallet. Scans never ask for a signature.</p>
-          <p>It checks wallet keys, programs and upgrade authorities, holdings, transactions and Squads v4 multisigs. It can also watch for changes to upgrade, multisig and token authorities. It also has an experimental ML-DSA-44 identity studio.</p>
+          <p>It checks wallet keys, programs and upgrade authorities, holdings, stake and durable-nonce authorities, transactions and Squads v4 multisigs. It can look for BN254 system calls in the programs a wallet uses. It can also watch for changes to upgrade, multisig and token authorities. It also has an experimental ML-DSA-44 identity studio.</p>
           <p>Designed by Samuele Piccinelli, a quantum computing researcher.</p>
           <p>Contact: <a className="text-primary underline" href="mailto:Samuele.Piccinelli@ibm.com">Samuele.Piccinelli@ibm.com</a></p>
           <p className="flex flex-wrap gap-4">
@@ -44,7 +44,7 @@ export default function About() {
 
       <Panel kicker="02" title="Privacy">
         <ul className={list}>
-          <li>Every address, program ID or transaction signature you scan goes to Qubnet's server, which looks it up through a Solana RPC provider. For Mainnet this can be a third-party provider such as Helius.</li>
+          <li>Every address, program ID or transaction signature you scan goes to Qubnet's server, which looks it up through a Solana RPC provider. For Mainnet this can be a third-party provider such as Helius. If that provider will not search stake or nonce accounts, the address also goes to Solana's public endpoint.</li>
           <li>A custom RPC URL also goes to the server. These URLs often contain API keys. Local and private IP addresses are blocked.</li>
           <li>Qubnet's server log records the request method, path without its query string, status and timing. It does not record request bodies, so it does not record scanned addresses or custom RPC URLs. Replit keeps published-app logs for 30 days. RPC and hosting providers keep their own records, which Qubnet does not control.</li>
           <li>Authority watch saves your approved baseline in this browser, without the RPC URL. While Qubnet is open, the watched addresses are sent to the server for each check.</li>

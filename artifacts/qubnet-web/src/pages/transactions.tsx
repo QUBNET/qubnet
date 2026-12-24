@@ -11,15 +11,17 @@ import { Panel, Sev, Addr, Tag, Stat, ErrorBox, Empty, Th, Skel } from "@/compon
 import { EXPOSURE_LABEL, exposureTone, fmtNum, fmtTime, sevVar, short } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const NETS: SolanaNetwork[] = ["mainnet-beta", "devnet", "testnet", "custom"];
-const SIG_B58 = /^[1-9A-HJ-NP-Za-km-z]{64,128}$/;
+type TxNetwork = SolanaNetwork | "edgenet";
+const NETS: TxNetwork[] = ["mainnet-beta", "devnet", "testnet", "edgenet", "custom"];
+// Base58 signature, or the hex transaction ID that Edgenet uses for v2.
+const SIG_B58 = /^(?:[1-9A-HJ-NP-Za-km-z]{64,128}|[0-9a-f]{64})$/;
 
 function MixedBudget({tx}:{tx:TransactionAnalyzeResponse}) {
   const m=mixedFit(tx.pqcFit.wireBytes);
   return <div className="border-y border-border py-3 my-3 space-y-1 text-xs">
     <div className="font-mono uppercase text-primary">Mixed approval estimate · Falcon-512 + ML-DSA-44</div>
     <div className="font-semibold">{m.total.toLocaleString()} B / 4,096 B · {Math.abs(m.remaining).toLocaleString()} B {m.fits?'remaining':'over'}</div>
-    <p className="text-muted-foreground">{tx.pqcFit.wireEstimated?'Estimated':'Measured'} packet + 3,086 B (666 + 2,420). Retains native signatures. Assumes both public keys are already on-chain; carrying them makes it {m.totalWithKeys.toLocaleString()} B ({m.fitsWithKeys?'fits':'over'}). Excludes new accounts, verifier instructions and version conversion. Only 1,010 B remains for all other data, so separate approvals may be needed. Not a reconstruction of the Squads test.</p>
+    <p className="text-muted-foreground">{tx.pqcFit.wireEstimated?'Estimated':'Measured'} packet + 3,086 B (666 + 2,420). Retains native signatures. Assumes both public keys are already on-chain; carrying them makes it {m.totalWithKeys.toLocaleString()} B ({m.fitsWithKeys?'fits':'over'}). Excludes new accounts, verifier instructions and version conversion. At 4,096 B only 1,010 B remains for all other data. This total would {m.total<=8192?'fit':'not fit'} 8,192 B and {m.total<=12288?'fit':'not fit'} 12,288 B, both still planned for Mainnet. Not a reconstruction of the Squads test.</p>
   </div>;
 }
 
@@ -32,14 +34,14 @@ function Mutability({ isImmutable, isUpgradeable }: { isImmutable: boolean | nul
 export default function Transactions() {
   const analyze = useAnalyzeTransaction();
   const [signature, setSignature] = useState("");
-  const [network, setNetwork] = useState<SolanaNetwork>("mainnet-beta");
+  const [network, setNetwork] = useState<TxNetwork>("mainnet-beta");
   const [rpcUrl, setRpcUrl] = useState("");
   const [result, setResult] = useState<TransactionAnalyzeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openFinding, setOpenFinding] = useState<string | null>(null);
   const [showLogs, setShowLogs] = useState(false);
 
-  const runAnalysis = (sig: string, net: SolanaNetwork, customRpc?: string) => {
+  const runAnalysis = (sig: string, net: TxNetwork, customRpc?: string) => {
     const trimmed = sig.trim();
     if (!SIG_B58.test(trimmed)) return;
     setError(null);
@@ -71,7 +73,7 @@ export default function Transactions() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sigParam = params.get("sig");
-    const netParam = params.get("network") as SolanaNetwork | null;
+    const netParam = params.get("network") as TxNetwork | null;
     if (sigParam && SIG_B58.test(sigParam.trim())) {
       const targetNet = netParam && NETS.includes(netParam) && netParam !== "custom" ? netParam : "mainnet-beta";
       setSignature(sigParam.trim());
@@ -90,7 +92,8 @@ export default function Transactions() {
   };
 
   const onCurveCount = result ? result.accounts.filter((a) => a.onCurve).length : 0;
-  const pdaCount = result ? result.accounts.filter((a) => a.exposure === "OFF_CURVE_PDA").length : 0;
+  const pqSigners = result?.signatureSchemes?.filter((s) => s === "ML-DSA-44").length ?? 0;
+  const pdaCount = result ? result.accounts.filter((a) => a.exposure === "OFF_CURVE_PDA").length - pqSigners : 0;
   const cpiCount = result ? result.instructions.filter((i) => i.isCpi).length : 0;
 
   return (
@@ -98,7 +101,7 @@ export default function Transactions() {
       <div className="rise">
         <h1 className="font-display text-2xl font-bold uppercase tracking-wide">Transaction signature analyzer</h1>
         <p className="text-sm text-muted-foreground">
-          Inspect any Solana transaction signature (legacy, v0, or v1) live on-chain for PQC packet-size fit, Ed25519 signer exposure, CPI call tree, program upgradeability, and SOL/token balance diffs.
+          Inspect any Solana transaction signature (legacy, v0, v1, or v2) live on-chain for PQC packet-size fit, Ed25519 signer exposure, CPI call tree, program upgradeability, and SOL/token balance diffs.
         </p>
       </div>
 
@@ -107,7 +110,7 @@ export default function Transactions() {
         kicker="01"
         title="Inspect transaction signature"
         testId="panel-tx-inspector-form"
-        right={<span className="font-mono text-[10px] uppercase tracking-wider text-accent">live rpc · legacy / v0 / v1</span>}
+        right={<span className="font-mono text-[10px] uppercase tracking-wider text-accent">live rpc · legacy / v0 / v1 / v2</span>}
       >
         <div className="grid gap-2.5 lg:grid-cols-[1fr_auto]">
           <div className="relative">
@@ -117,7 +120,7 @@ export default function Transactions() {
               value={signature}
               onChange={(e) => setSignature(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && submit()}
-              placeholder="Paste Solana transaction signature hash (base58, 64 bytes)"
+              placeholder={network === "edgenet" ? "Paste an Edgenet transaction ID" : "Paste Solana transaction signature (base58)"}
               spellCheck={false}
               className={cn(
                 "w-full rounded-sm border bg-background pl-8 pr-3 py-2 font-mono text-[13px] outline-none transition-colors focus:border-primary",
@@ -129,7 +132,7 @@ export default function Transactions() {
             <select
               data-testid="select-tx-network"
               value={network}
-              onChange={(e) => setNetwork(e.target.value as SolanaNetwork)}
+              onChange={(e) => setNetwork(e.target.value as TxNetwork)}
               className="rounded-sm border border-input bg-background px-2 py-2 font-mono text-xs outline-none focus:border-primary"
             >
               {NETS.map((n) => (
@@ -160,7 +163,7 @@ export default function Transactions() {
           {signature && !validSig && (
             <span className="text-destructive font-mono">Not a valid base58 Solana transaction signature (64–128 chars)</span>
           )}
-          <span>Fetches live transaction bytes, evaluates exact wire size against Solana's 1,232 B legacy and 4,096 B v1 limits, and audits all touched programs and signers.</span>
+          <span>Fetches live transaction bytes, checks wire size against 4,096, 8,192 and 12,288 B, and audits touched programs and signers. Choose edgenet to inspect real ML-DSA-44 (v2) transactions; it is a test network.</span>
         </div>
       </Panel>
 
@@ -171,7 +174,7 @@ export default function Transactions() {
         <Empty
           icon={<Layers className="h-4 w-4" />}
           title="Ready to analyze a Solana transaction"
-          body="Paste any Solana transaction signature above (legacy, v0, or v1) and click Analyze tx, or click any signature from a wallet scan on Overview."
+          body="Paste any Solana transaction signature above (legacy, v0, v1, or v2) and click Analyze tx, or click any signature from a wallet scan on Overview."
         />
       )}
 
@@ -208,13 +211,13 @@ export default function Transactions() {
                 <div className="font-mono text-[10px] uppercase text-muted-foreground mb-1">Signature</div>
                 <Addr value={result.signature} n={10} />
                 <div className="mt-2">
-                  <Link
+                  {result.network !== "edgenet" && <Link
                     href={`/ascii?sig=${encodeURIComponent(result.signature)}&network=${encodeURIComponent(result.network)}`}
                     data-testid="link-open-ascii-studio"
                     className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-primary hover:underline"
                   >
                     <Terminal className="h-3 w-3" /> Open in ASCII Studio →
-                  </Link>
+                  </Link>}
                 </div>
               </div>
             </div>
@@ -222,7 +225,7 @@ export default function Transactions() {
               <Stat label="Wire size" value={`${result.pqcFit.wireBytes.toLocaleString()} B`} sub={`limit ${result.pqcFit.txLimitBytes.toLocaleString()} B`} testId="text-tx-wire-bytes" />
               <Stat label="Fee" value={result.feeLamports.toLocaleString()} sub="lamports" />
               <Stat label="Compute units" value={result.computeUnitsConsumed != null ? result.computeUnitsConsumed.toLocaleString() : "—"} sub="CU consumed" />
-              <Stat label="Signatures" value={result.signaturesCount} sub={`${result.signers.length} signer account(s)`} />
+              <Stat label="Signatures" value={result.signaturesCount} sub={result.signatureSchemes?.join(" + ") ?? `${result.signers.length} signer account(s)`} />
               <Stat label="Accounts" value={result.accounts.length} sub={`${onCurveCount} on-curve · ${pdaCount} PDA`} />
               <Stat label="Programs" value={result.programs.length} sub={`${cpiCount} CPI call(s)`} />
               <Stat label="Token deltas" value={result.tokenDeltas.length} sub="mint balance entries" />
@@ -233,39 +236,47 @@ export default function Transactions() {
           {/* PQC Packet-Size Fit */}
           <Panel
             kicker="02"
-            title="Post-quantum signature fit (Solana v1 4,096 B budget)"
+            title="Post-quantum size and account fit"
             testId="panel-tx-pqc-fit"
             right={
               <span className="font-mono text-[10px] text-muted-foreground">
-                {result.pqcFit.supportsAlt ? "ALTs supported (v0)" : "No ALTs (v1 / legacy)"} · {result.rpcEndpoint}
+                {result.pqcFit.supportsAlt ? "ALTs supported (v0)" : "No ALTs"} · {result.rpcEndpoint}
               </span>
             }
           >
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 mb-3">
-              {[
-                { std: "NIST FIPS 206 (Draft)", name: "Falcon-512 (666 B/sig)", fits: result.pqcFit.falcon512Fits, withKey: result.pqcFit.falcon512FitsWithKey },
-                { std: "Vector · DKKW25 (stateful)", name: "Winternitz (849 B/sig)", fits: result.pqcFit.vectorWinternitzFits },
-                { std: "Vector · DKKW25 (stateful)", name: "XMSS h=8 (1,037 B/sig)", fits: result.pqcFit.vectorXmssFits },
-                { std: "NIST FIPS 204", name: "ML-DSA-44 (2,420 B/sig)", fits: result.pqcFit.mlDsa44Fits, withKey: result.pqcFit.mlDsa44FitsWithKey },
-                { std: "NIST SP 800-208 (stateful)", name: "RFC 8391 XMSS (~2,500 B)", fits: result.pqcFit.xmssFits, withKey: result.pqcFit.xmssFitsWithKey },
-                { std: "NIST FIPS 205", name: "SLH-DSA-128s (7,856 B/sig)", fits: result.pqcFit.slhDsaFits, withKey: result.pqcFit.slhDsaFitsWithKey },
-              ].map((item) => (
-                <div key={item.name} className="border border-border rounded-sm p-2.5 bg-background/60 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-mono text-[10px] uppercase text-muted-foreground truncate">{item.std}</div>
-                    <div className="font-semibold text-[12.5px] truncate">{item.name}</div>
-                  </div>
-                  {item.fits && item.withKey === false ? (
-                    <span className="font-mono text-[11px] text-primary text-right shrink-0">fits only if key<br />is on-chain</span>
-                  ) : item.fits ? (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-accent shrink-0"><CheckCircle2 className="h-3.5 w-3.5" /> fits v1</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] shrink-0" style={{ color: sevVar("critical") }}><XCircle className="h-3.5 w-3.5" /> exceeds v1</span>
-                  )}
-                </div>
-              ))}
+            <div className="overflow-x-auto mb-2">
+              <table className="w-full text-[12px]">
+                <thead className="border-b border-border">
+                  <tr>
+                    <Th>Scheme on every signature</Th>
+                    <Th className="text-right">Tx size</Th>
+                    {result.pqcFit.sizeTargets?.map((t) => (
+                      <Th key={t.bytes}>{t.label}<br /><span className="normal-case tracking-normal">{result.network === "edgenet" && t.bytes === 8192 ? "live on Edgenet" : t.status}</span></Th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {result.pqcFit.schemes?.map((s) => (
+                    <tr key={s.name}>
+                      <td className="px-3 py-1.5">{s.name}</td>
+                      <td className="px-3 py-1.5 text-right font-mono">{s.bytes.toLocaleString()} B{s.bytesWithKey != null && <span className="block text-[10px] text-muted-foreground">{s.bytesWithKey.toLocaleString()} B with key</span>}</td>
+                      {result.pqcFit.sizeTargets?.map((t) => (
+                        <td key={t.bytes} className="px-3 py-1.5 font-mono text-[11px]">
+                          {s.bytes > t.bytes ? <span style={{ color: sevVar("critical") }}>over</span>
+                            : s.bytesWithKey != null && s.bytesWithKey > t.bytes ? <span className="text-primary">only if key on-chain</span>
+                            : <span className="text-accent">fits</span>}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <p className="text-[11.5px] text-muted-foreground mb-1">Sizes assume each public key is already stored on-chain, unless a result says otherwise.</p>
+            <div data-testid="text-tx-account-limits" className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-[12px] mb-1">
+              <span>Accounts {result.pqcFit.accountCount} / {result.pqcFit.accountLimit}</span>
+              <span>Instruction trace {result.pqcFit.instructionTraceCount ?? "not reported"} / {result.pqcFit.instructionTraceLimit}</span>
+            </div>
+            <p className="text-[11.5px] text-muted-foreground mb-1">Bigger transactions do not lift these two limits. <a className="underline" href="https://github.com/0xNyk/solana-pq-migrate" target="_blank" rel="noreferrer">solana-pq-migrate</a> hit them before the byte limit when moving tokens on Edgenet: the trace limit at 9 tokens with new token accounts, the account limit at 20 with accounts already created.</p>
             <MixedBudget tx={result}/>
             <p className="text-[12.5px] text-foreground/85">{result.pqcFit.note}</p>
             <p className="text-[11.5px] text-muted-foreground mt-1.5 font-mono">{result.pqcFit.v1HeaderLimitsNote}</p>

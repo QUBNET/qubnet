@@ -15,6 +15,7 @@ import type { TxTokenDelta } from './txTokenDelta';
 import type { WalletProfile } from './walletProfile';
 
 export interface TransactionAnalyzeResponse {
+  signatureSchemes?: string[];
   scannedAt: string;
   network: string;
   rpcEndpoint: string;

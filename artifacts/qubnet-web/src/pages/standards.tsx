@@ -10,7 +10,7 @@ export default function Standards() {
   if (q.isLoading) return <PageSkeleton />;
   if (q.isError || !q.data) return <ErrorBox message="Could not load the PQC standards reference." onRetry={() => q.refetch()} />;
   const { curveAnalysis: c, standards, solanaLimits: L, solanaRoadmap, aiThreatNote } = q.data;
-  const max = L.v1TxBytes;
+  const max = 12288;
 
   return (
     <div className="space-y-3">
@@ -18,6 +18,26 @@ export default function Standards() {
         <h1 className="font-display text-2xl font-bold uppercase tracking-wide">NIST PQC standards & quantum research</h1>
         <p className="text-sm text-muted-foreground">Conformance reference for migrating Solana signing away from {c.curveName}.</p>
       </div>
+
+      {q.data.registryStatus && (
+        <div data-testid="status-registry" className="rise rounded-sm border border-destructive/40 bg-destructive/5 p-3.5 text-[12.5px]">
+          <div className="font-display font-semibold uppercase tracking-wider text-destructive">PQ key registry · demo only</div>
+          <p className="mt-1">{q.data.registryStatus} <a className="underline" href="https://github.com/solana-program/pq-key-registry" target="_blank" rel="noreferrer">Source</a> · <a className="underline" href="https://github.com/solana-foundation/solana-improvement-documents/pull/782" target="_blank" rel="noreferrer">SIMD-0782</a></p>
+        </div>
+      )}
+
+      <Panel kicker="D" title="ML-DSA-44 and ML-DSA-65" testId="panel-mldsa-categories">
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12px]">
+            <thead className="border-b border-border"><tr><Th>Parameter set</Th><Th>NIST security category</Th><Th className="text-right">Public key</Th><Th className="text-right">Signature</Th></tr></thead>
+            <tbody className="divide-y divide-border">
+              <tr><td className="px-3 py-2 font-semibold">ML-DSA-44</td><td className="px-3 py-2">2: at least as hard to break as finding a SHA-256 collision</td><td className="px-3 py-2 text-right font-mono">1,312 B</td><td className="px-3 py-2 text-right font-mono">2,420 B</td></tr>
+              <tr><td className="px-3 py-2 font-semibold">ML-DSA-65</td><td className="px-3 py-2">3: at least as hard to break as an AES-192 key search</td><td className="px-3 py-2 text-right font-mono">1,952 B</td><td className="px-3 py-2 text-right font-mono">3,309 B</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-[12px] text-muted-foreground">65 has the higher category; 44 is smaller. The right choice depends on your requirements and transaction budget. The SIMD-0759 v2 format on Edgenet enables ML-DSA-44 only. <a className="underline" href="https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf" target="_blank" rel="noreferrer">FIPS 204</a></p>
+      </Panel>
 
       <Panel kicker="S" title="Squads · mixed approvals on Solana mainnet" testId="panel-squads-milestone">
         <div className="grid gap-3 md:grid-cols-[1fr_2fr] text-xs leading-relaxed">
@@ -62,7 +82,7 @@ export default function Standards() {
       <div className="grid gap-3 xl:grid-cols-2">
         <Panel kicker="T" title="Solana transaction size budget" testId="panel-tx-limits">
           <div className="space-y-2.5">
-            {[{ k: "Legacy tx", v: L.legacyTxBytes }, { k: "v1 tx", v: L.v1TxBytes }].map((x) => (
+            {[{ k: "Legacy tx", v: L.legacyTxBytes }, { k: "v1 tx · live", v: L.v1TxBytes }, { k: "Targeted Jan 2027", v: 8192 }, { k: "Targeted Feb 2027", v: 12288 }].map((x) => (
               <div key={x.k}>
                 <div className="flex justify-between font-mono text-[11px]"><span>{x.k}</span><b>{x.v.toLocaleString()} bytes</b></div>
                 <div className="h-3 bg-muted rounded-[2px] overflow-hidden"><div className="h-full bg-foreground/80 origin-left" style={{ transform: `scaleX(${x.v / max})` }} /></div>
@@ -73,7 +93,7 @@ export default function Standards() {
               return (
                 <div key={"b" + s.algorithm}>
                   <div className="flex justify-between font-mono text-[11px]"><span>{s.algorithm} signature</span><span>{s.signatureBytes}</span></div>
-                  <div className="h-1.5 bg-muted rounded-[2px] overflow-hidden"><div className="h-full origin-left" style={{ transform: `scaleX(${Math.min(n / max, 1)})`, background: n > max ? sevVar("critical") : "hsl(var(--primary))" }} /></div>
+                  <div className="h-1.5 bg-muted rounded-[2px] overflow-hidden"><div className="h-full origin-left" style={{ transform: `scaleX(${Math.min(n / max, 1)})`, background: n > L.v1TxBytes ? sevVar("critical") : "hsl(var(--primary))" }} /></div>
                 </div>
               );
             })}

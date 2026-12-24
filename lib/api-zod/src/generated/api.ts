@@ -75,11 +75,17 @@ export const GetMainnetObservatoryResponse = zod.object({
 })
 
 
+/**
+ * @summary Get a recent Mainnet blockhash
+ */
 export const MainnetBlockhashResponse = zod.object({
   "blockhash": zod.string()
 })
 
 
+/**
+ * @summary Read finalized evidence for a Mainnet instruction
+ */
 export const mainnetReceiptBodySignatureMin = 64;
 export const mainnetReceiptBodySignatureMax = 88;
 
@@ -145,6 +151,9 @@ export const ReadAuthoritiesResponse = zod.object({
 })
 
 
+/**
+ * @summary Read a Squads v4 voting policy for a linked vault
+ */
 export const readSquadsBodyAddressMin = 32;
 export const readSquadsBodyAddressMax = 44;
 
@@ -180,6 +189,29 @@ export const ReadSquadsResponse = zod.object({
 
 
 /**
+ * @summary Check deployed program bytecode for BN254 (alt_bn128) syscalls
+ */
+export const checkBn254BodyProgramIdsMin = 1;
+export const checkBn254BodyProgramIdsMax = 25;
+
+
+
+export const CheckBn254Body = zod.object({
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "rpcUrl": zod.string().optional(),
+  "programIds": zod.array(zod.string()).min(checkBn254BodyProgramIdsMin).max(checkBn254BodyProgramIdsMax)
+})
+
+export const CheckBn254Response = zod.object({
+  "results": zod.array(zod.object({
+  "programId": zod.string(),
+  "status": zod.enum(['uses_bn254', 'not_found', 'unreadable']),
+  "syscalls": zod.array(zod.string())
+}))
+})
+
+
+/**
  * Scans a public Solana address via RPC without signing or submitting transactions, analyzing holdings, transaction history, CPI programs, security gaps, and PQC conformance.
  * @summary Run a read-only Solana wallet and connected-program security scan
  */
@@ -203,6 +235,22 @@ export const scanWalletResponseGenesisHashRegExp = new RegExp('^[1-9A-HJ-NP-Za-k
 
 
 export const ScanWalletResponse = zod.object({
+  "controlledAccounts": zod.object({
+  "stakeChecked": zod.boolean(),
+  "nonceChecked": zod.boolean(),
+  "stakeTotal": zod.int(),
+  "nonceTotal": zod.int(),
+  "stake": zod.array(zod.object({
+  "address": zod.string(),
+  "lamports": zod.int(),
+  "isStaker": zod.boolean(),
+  "isWithdrawer": zod.boolean()
+})),
+  "nonce": zod.array(zod.object({
+  "address": zod.string(),
+  "lamports": zod.int()
+}))
+}).optional(),
   "squads": zod.object({
   "address": zod.string(),
   "threshold": zod.int(),
@@ -342,6 +390,7 @@ export const ScanWalletResponse = zod.object({
   "cpiInvocations": zod.int()
 })),
   "pqcAssessment": zod.object({
+  "registryStatus": zod.string().optional(),
   "curveAnalysis": zod.object({
   "curveName": zod.string(),
   "addressIsPublicKey": zod.boolean(),
@@ -460,11 +509,12 @@ export const analyzeTransactionBodySignatureMax = 128;
 
 export const AnalyzeTransactionBody = zod.object({
   "signature": zod.string().min(analyzeTransactionBodySignatureMin).max(analyzeTransactionBodySignatureMax),
-  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'edgenet', 'custom']),
   "rpcUrl": zod.string().optional()
 })
 
 export const AnalyzeTransactionResponse = zod.object({
+  "signatureSchemes": zod.array(zod.string()).optional(),
   "scannedAt": zod.string(),
   "network": zod.string(),
   "rpcEndpoint": zod.string(),
@@ -478,6 +528,20 @@ export const AnalyzeTransactionResponse = zod.object({
   "computeUnitsConsumed": zod.int().nullable(),
   "signaturesCount": zod.int(),
   "pqcFit": zod.object({
+  "schemes": zod.array(zod.object({
+  "name": zod.string(),
+  "bytes": zod.int(),
+  "bytesWithKey": zod.int().nullable()
+})).optional(),
+  "sizeTargets": zod.array(zod.object({
+  "bytes": zod.int(),
+  "label": zod.string(),
+  "status": zod.string()
+})).optional(),
+  "accountCount": zod.int().optional(),
+  "accountLimit": zod.int().optional(),
+  "instructionTraceCount": zod.int().nullish(),
+  "instructionTraceLimit": zod.int().optional(),
   "wireEstimated": zod.boolean().optional(),
   "wireBytes": zod.int(),
   "txLimitBytes": zod.int(),
@@ -581,6 +645,7 @@ export const AnalyzeTransactionResponse = zod.object({
  * @summary Get NIST PQC standards matrix and arXiv:2612.13694 curve framing
  */
 export const GetPqcStandardsResponse = zod.object({
+  "registryStatus": zod.string().optional(),
   "curveAnalysis": zod.object({
   "curveName": zod.string(),
   "addressIsPublicKey": zod.boolean(),

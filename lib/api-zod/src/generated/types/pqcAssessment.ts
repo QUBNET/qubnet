@@ -11,6 +11,7 @@ import type { SolanaRoadmapMilestone } from './solanaRoadmapMilestone';
 import type { SolanaTxLimits } from './solanaTxLimits';
 
 export interface PqcAssessment {
+  registryStatus?: string;
   curveAnalysis: CurveAnalysis;
   standards: PqcStandardEntry[];
   solanaLimits: SolanaTxLimits;
