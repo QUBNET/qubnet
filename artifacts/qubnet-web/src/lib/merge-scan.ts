@@ -109,14 +109,15 @@ export function mergeScan(prev: Report, page: Report): Report {
           /lookup failed|balance unavailable|mint metadata unavailable/.test(w),
         )),
   );
-  const findings = [
-    ...new Map(
-      [...retained, ...page.findings].map((f) => [
-        f.id + ":" + f.affectedAddress,
-        f,
-      ]),
-    ).values(),
-  ].map((f) => ({ ...f }));
+  const byFinding = new Map<string, Report["findings"][number]>();
+  for (const f of [...retained, ...page.findings]) {
+    const key = f.id + ":" + f.affectedAddress;
+    // A partial token lookup must not shrink an earlier, fuller group.
+    if ((byFinding.get(key)?.affectedAddresses?.length ?? 0) > (f.affectedAddresses?.length ?? 0))
+      continue;
+    byFinding.set(key, f);
+  }
+  const findings = [...byFinding.values()].map((f) => ({ ...f }));
   // Thresholds can be crossed by combining smaller pages.
   for (const p of programs) {
     if (p.cpiCount < 3 && p.invocationCount < 10) continue;

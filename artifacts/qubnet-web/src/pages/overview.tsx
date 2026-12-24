@@ -315,9 +315,10 @@ export default function Overview() {
                     {open === f.id && (
                       <div className="rise px-4 pb-3.5 pl-[108px] grid md:grid-cols-2 gap-3 text-[12.5px]">
                         <p className="md:col-span-2 text-foreground/85">{f.description}</p>
-                        <div><div className="font-mono text-[10px] uppercase text-muted-foreground mb-1">Evidence</div><pre className="font-mono text-[11px] whitespace-pre-wrap bg-muted/60 p-2 rounded-sm">{f.evidence}</pre></div>
+                        <div><div className="font-mono text-[10px] uppercase text-muted-foreground mb-1">Evidence</div><pre className="font-mono text-[11px] whitespace-pre-wrap break-all bg-muted/60 p-2 rounded-sm max-h-56 overflow-auto">{f.evidence}</pre></div>
                         <div><div className="font-mono text-[10px] uppercase text-muted-foreground mb-1">Recommendation</div><p>{f.recommendation}</p>
-                          {f.affectedAddress && <div className="mt-2"><Addr value={f.affectedAddress} full /></div>}</div>
+                          {f.affectedAddress && <div className="mt-2"><Addr value={f.affectedAddress} full /></div>}
+                            {f.affectedAddresses && <div className="mt-2 max-h-56 overflow-auto space-y-1">{f.affectedAddresses.map((a) => <div key={a}><Addr value={a} full /></div>)}</div>}</div>
                       </div>
                     )}
                   </li>

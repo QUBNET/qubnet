@@ -862,6 +862,11 @@ components:
           type: [string, "null"]
         affectedLabel:
           type: [string, "null"]
+        affectedAddresses:
+          type: array
+          description: Every address covered when repeated token warnings are grouped.
+          items:
+            type: string
         evidence:
           type: string
         standardRef:

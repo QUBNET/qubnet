@@ -18,6 +18,8 @@ export interface SecurityFinding {
   affectedAddress: string | null;
   /** @nullable */
   affectedLabel: string | null;
+  /** Every address covered when repeated token warnings are grouped. */
+  affectedAddresses?: string[];
   evidence: string;
   /** @nullable */
   standardRef: string | null;

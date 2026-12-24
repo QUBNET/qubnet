@@ -62,7 +62,7 @@ export function exportMarkdown(r: WalletScanResponse) {
   for(const item of r.pqcAssessment.standards)L.push(`- ${item.standardId} · ${item.algorithm}: ${item.guidance} ${item.auditStatus}`);
   L.push(`## Findings`);
   r.findings.forEach((f) => {
-    L.push(`### [${f.severity.toUpperCase()}] ${f.title}`, f.description, "", `- Scope: ${f.scope}`, f.affectedAddress ? `- Affected: \`${f.affectedAddress}\`` : "", f.standardRef ? `- Standard: ${f.standardRef}` : "", `- Evidence: ${f.evidence}`, `- Recommendation: ${f.recommendation}`, "");
+    L.push(`### [${f.severity.toUpperCase()}] ${f.title}`, f.description, "", `- Scope: ${f.scope}`, f.affectedAddress ? `- Affected: \`${f.affectedAddress}\`` : "", f.affectedAddresses ? `- Affected: ${f.affectedAddresses.map((a) => `\`${a}\``).join(", ")}` : "", f.standardRef ? `- Standard: ${f.standardRef}` : "", `- Evidence: ${f.evidence}`, `- Recommendation: ${f.recommendation}`, "");
   });
   L.push(`## Programs`, `| Program | Label | Invocations | CPI | Upgradeable | Authority |`, `|---|---|---|---|---|---|`);
   r.programs.forEach((p) => L.push(`| \`${p.programId}\` | ${p.label} | ${p.invocationCount} | ${p.cpiCount} | ${p.isUpgradeable ?? "unknown"} | ${p.upgradeAuthority ?? "-"} |`));

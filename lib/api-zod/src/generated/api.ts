@@ -255,6 +255,7 @@ export const ScanWalletResponse = zod.object({
   "description": zod.string(),
   "affectedAddress": zod.string().nullable(),
   "affectedLabel": zod.string().nullable(),
+  "affectedAddresses": zod.array(zod.string()).optional().describe('Every address covered when repeated token warnings are grouped.'),
   "evidence": zod.string(),
   "standardRef": zod.string().nullable(),
   "recommendation": zod.string()
@@ -526,6 +527,7 @@ export const AnalyzeTransactionResponse = zod.object({
   "description": zod.string(),
   "affectedAddress": zod.string().nullable(),
   "affectedLabel": zod.string().nullable(),
+  "affectedAddresses": zod.array(zod.string()).optional().describe('Every address covered when repeated token warnings are grouped.'),
   "evidence": zod.string(),
   "standardRef": zod.string().nullable(),
   "recommendation": zod.string()

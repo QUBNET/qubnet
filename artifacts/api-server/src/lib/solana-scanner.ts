@@ -42,6 +42,7 @@ import {
 } from "./ed25519";
 import { buildPqcAssessment } from "./pqc";
 import { mainnetRpcUrl, rpcCall } from "./rpc";
+import { groupTokenFindings } from "./group-findings";
 
 export { rpcCall };
 
@@ -1545,8 +1546,9 @@ export async function scanWalletLive(
     .map((s) => s.blockTime)
     .filter((t): t is number => typeof t === "number");
 
-  const { findings, overallRiskLevel, pqcReadinessScore } =
-    buildSecurityAnalysis(wallet, holdings, programs, accounts, transactions);
+  const analysis = buildSecurityAnalysis(wallet, holdings, programs, accounts, transactions);
+  const { overallRiskLevel, pqcReadinessScore } = analysis;
+  const findings = groupTokenFindings(analysis.findings);
 
   const squads =
     acctInfo?.value?.owner === SQUADS

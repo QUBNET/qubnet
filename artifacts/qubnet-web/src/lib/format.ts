@@ -24,6 +24,30 @@ export const EXPOSURE_LABEL: Record<ExposureClass, string> = {
 export const exposureTone = (e: ExposureClass) =>
   e === "ON_CURVE_FUNDED" ? "high" : e === "ON_CURVE_EMPTY" ? "medium" : e === "OFF_CURVE_PDA" ? "low" : "info";
 
+type Holding = {
+  amountRaw: string;
+  mint: string;
+  state: string;
+  delegate: string | null;
+  closeAuthority: string | null;
+  riskFlags: string[];
+};
+
+// Display heuristic only. A "pump" mint suffix marks a Pump.fun launch, which is
+// often spam but not always. Tokens with account-level permissions stay visible.
+export function holdingNoise(h: Holding, wallet: string) {
+  const tags = [
+    ...(h.amountRaw === "0" ? ["zero balance"] : []),
+    ...(h.mint.endsWith("pump") ? ["Pump.fun mint"] : []),
+  ];
+  const needsAttention =
+    Boolean(h.delegate) ||
+    Boolean(h.closeAuthority && h.closeAuthority !== wallet) ||
+    h.state === "frozen" ||
+    h.riskFlags.includes("Token ownership mismatch");
+  return { tags, hidden: tags.length > 0 && !needsAttention };
+}
+
 export function coverageLabel(c: {
   signaturesScanned: number;
   transactionsFetched: number;

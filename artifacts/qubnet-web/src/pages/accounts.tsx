@@ -3,7 +3,7 @@ import { Coins, Crosshair, Users } from "lucide-react";
 import { useClassifyAddress, type ExposureClass, type SolanaNetwork, type WalletProfile } from "@workspace/api-client-react";
 import { useScan } from "@/context/scan-context";
 import { Panel, Sev, Addr, Tag, PageSkeleton, ErrorBox, Empty, Th, Skel } from "@/components/bits";
-import { EXPOSURE_LABEL, exposureTone, fmtNum, sevVar } from "@/lib/format";
+import { EXPOSURE_LABEL, exposureTone, fmtNum, sevVar, holdingNoise } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 function Classifier() {
@@ -57,6 +57,10 @@ function Classifier() {
 export default function Accounts() {
   const { report: r, isLoading, error, retry } = useScan();
   const [exp, setExp] = useState<ExposureClass | "all">("all");
+  const [showHidden, setShowHidden] = useState(false);
+  const tokens = useMemo(() => (r?.holdings ?? []).map((h) => ({ h, noise: holdingNoise(h, r!.wallet.address) })), [r]);
+  const hidden = tokens.filter((t) => t.noise.hidden);
+  const shown = showHidden ? tokens : tokens.filter((t) => !t.noise.hidden);
   const accts = useMemo(() => (r?.accounts ?? []).filter((a) => exp === "all" || a.exposure === exp).sort((a, b) => b.touchCount - a.touchCount), [r, exp]);
 
   if (isLoading) return <PageSkeleton />;
@@ -76,7 +80,15 @@ export default function Accounts() {
       ) : (
         <>
           {r.coverage.warnings.filter(w=>/token/i.test(w)).map(w=><p key={w} className="text-xs text-primary" role="status">{w}</p>)}
-          <Panel kicker="H" title={`Holdings · ${r.holdings.length + 1}`} testId="panel-holdings">
+          <Panel kicker="H" title={`Holdings · ${shown.length + 1} of ${r.holdings.length + 1}`} testId="panel-holdings">
+            {hidden.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                <button data-testid="button-toggle-hidden-tokens" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)} className="rounded-sm border border-input px-2 py-1 font-mono uppercase hover:border-primary">
+                  {showHidden ? "Hide" : "Show"} {hidden.length} filtered tokens
+                </button>
+                <span data-testid="text-hidden-tokens">{hidden.filter((t) => t.h.amountRaw === "0").length} zero balance · {hidden.filter((t) => t.h.mint.endsWith("pump")).length} Pump.fun mints (some may be both). Pump.fun tokens are often spam, not always.</span>
+              </div>
+            )}
             <div className="-m-3.5 overflow-x-auto">
               <table className="w-full text-[12px]">
                 <thead className="border-b border-border"><tr><Th>Asset / mint</Th><Th>Program</Th><Th className="text-right">UI amount</Th><Th>Delegate</Th><Th>Close auth</Th><Th>Extensions</Th><Th>Flags</Th></tr></thead>
@@ -85,7 +97,7 @@ export default function Accounts() {
                     <td className="px-3 py-2 font-semibold">Native SOL</td><td className="px-3"><Tag>system</Tag></td>
                     <td className="px-3 text-right font-mono font-semibold">{fmtNum(r.wallet.solBalance, 9)}</td><td className="px-3 text-muted-foreground">—</td><td className="px-3 text-muted-foreground">—</td><td /><td />
                   </tr>
-                  {r.holdings.map((h) => (
+                  {shown.map(({ h, noise }) => (
                     <tr key={h.tokenAccount} data-testid={`row-holding-${h.tokenAccount.slice(0, 8)}`} className="hover:bg-muted/40 align-top">
                       <td className="px-3 py-2"><Addr value={h.mint} n={6} /><div className="font-mono text-[10px] text-muted-foreground">acct {h.tokenAccount.slice(0, 8)}… · {h.state}</div></td>
                       <td className="px-3 py-2"><Tag tone={h.tokenProgram === "token-2022" ? "primary" : "muted"}>{h.tokenProgram}</Tag></td>
@@ -93,7 +105,7 @@ export default function Accounts() {
                       <td className="px-3 py-2">{h.delegate ? <div><Addr value={h.delegate} /><div className="font-mono text-[10px]" style={{ color: sevVar("high") }}>raw {h.delegatedAmountRaw}</div></div> : <span className="text-muted-foreground">—</span>}</td>
                       <td className="px-3 py-2"><Addr value={h.closeAuthority} /></td>
                       <td className="px-3 py-2"><div className="flex flex-wrap gap-1">{h.extensions.length ? h.extensions.map((x) => <Tag key={x}>{x}</Tag>) : <span className="text-muted-foreground">—</span>}</div></td>
-                      <td className="px-3 py-2"><div className="flex flex-col gap-0.5">{h.riskFlags.map((f) => <span key={f} className="font-mono text-[10px]" style={{ color: sevVar("high") }}>{f}</span>)}</div></td>
+                      <td className="px-3 py-2"><div className="flex flex-col gap-0.5">{noise.tags.map((t) => <Tag key={t}>{t}</Tag>)}{h.riskFlags.map((f) => <span key={f} className="font-mono text-[10px]" style={{ color: sevVar("high") }}>{f}</span>)}</div></td>
                     </tr>
                   ))}
                 </tbody>

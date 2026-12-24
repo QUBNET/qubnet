@@ -6,6 +6,8 @@ import "./scan-dom.mjs";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import test from "node:test";
+import { groupTokenFindings } from "../../api-server/src/lib/group-findings";
+import { holdingNoise } from "../src/lib/format";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -177,7 +179,11 @@ test("a scan reads balances, two non-overlapping pages, versioned keys, CPI, per
     "wallet-ed25519",
   ])
     assert.ok(
-      first.findings.some((f) => f.id.startsWith(prefix)),
+      first.findings.some(
+        (f) =>
+          f.id.startsWith(prefix) ||
+          (prefix === "token-close" && f.title.startsWith("External close authority") && f.affectedAddresses.length === 2),
+      ),
       prefix,
     );
   assert.deepEqual(first.holdings[1].extensions, [
@@ -684,4 +690,25 @@ test("the score states how much history it covers", async (t) => {
   const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
     createElement(Router, { ssrPath: "/" }, createElement(Overview))));
   assert.match(html, /Based on 4 of 6 transactions · older history not scanned/);
+});
+
+test("repeated token warnings are grouped without losing accounts", () => {
+  const warning = (n) => ({ id: `token2022-ext-${n}`, scope: "token", severity: "medium", title: "Sensitive extension: transferHook",
+    description: "d", affectedAddress: id(n), affectedLabel: "Mint", evidence: `account ${n}`, standardRef: null, recommendation: "r" });
+  const other = { ...warning(99), id: "wallet", scope: "wallet" };
+  const out = groupTokenFindings([...Array.from({ length: 46 }, (_, i) => warning(i + 1)), other]);
+  assert.equal(out.length, 2);
+  assert.match(out[0].title, /\(46 token accounts\)/);
+  assert.equal(out[0].affectedAddresses.length, 46);
+  assert.equal(out[0].evidence.split("\n").length, 46);
+  assert.equal(out[1], other);
+});
+
+test("empty and Pump.fun tokens are hidden unless an account permission needs attention", () => {
+  const h = { amountRaw: "0", mint: id(7), state: "initialized", delegate: null, closeAuthority: null, riskFlags: [] };
+  assert.equal(holdingNoise(h, address).hidden, true);
+  assert.equal(holdingNoise({ ...h, amountRaw: "5", mint: "abcpump" }, address).hidden, true);
+  assert.equal(holdingNoise({ ...h, amountRaw: "5" }, address).hidden, false);
+  assert.equal(holdingNoise({ ...h, delegate: id(9) }, address).hidden, false);
+  assert.equal(holdingNoise({ ...h, closeAuthority: id(9) }, address).hidden, false);
 });
