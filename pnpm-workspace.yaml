@@ -74,7 +74,22 @@ onlyBuiltDependencies:
   - msw
   - unrs-resolver
 
+# These plugins import vite types without declaring it, so TypeScript could pick
+# up another project's copy of vite. Declaring the peer links each to the right one.
+packageExtensions:
+  "@replit/vite-plugin-cartographer":
+    peerDependencies:
+      vite: "*"
+  "@replit/vite-plugin-dev-banner":
+    peerDependencies:
+      vite: "*"
+  "@replit/vite-plugin-runtime-error-modal":
+    peerDependencies:
+      vite: "*"
+
 overrides:
+  # typography pins 6.0.10 exactly; 6.1.6 fixes GHSA-67xj-gfww-g738
+  "@tailwindcss/typography>postcss-selector-parser": "6.1.6"
   "proxy-addr@^2": "^2.0.8"
   "source-map-js@^1": "^1.2.2"
   "fast-uri@^3": "^3.1.9"
