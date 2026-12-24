@@ -37,6 +37,7 @@ export default function About() {
             <Ext href="https://orcid.org/0000-0003-3782-7565">ORCID</Ext>
             <Ext href="https://github.com/spiccinelli">GitHub</Ext>
           </p>
+          <p>Contact: <a className="text-primary underline" href="mailto:Samuele.Piccinelli@ibm.com">Samuele.Piccinelli@ibm.com</a></p>
           <p className="text-muted-foreground">Qubnet is an independent project. It is not affiliated with or endorsed by IBM or Solana.</p>
         </div>
       </Panel>
