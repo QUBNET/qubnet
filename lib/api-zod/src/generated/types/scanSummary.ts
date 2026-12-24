@@ -7,9 +7,12 @@
  */
 import type { FindingsBySeverity } from './findingsBySeverity';
 import type { RiskLevel } from './riskLevel';
+import type { ScanSummaryScoreBreakdownItem } from './scanSummaryScoreBreakdownItem';
 
 export interface ScanSummary {
   overallRiskLevel: RiskLevel;
+  /** Points subtracted from 100 to reach the readiness score (minimum 10). */
+  scoreBreakdown?: ScanSummaryScoreBreakdownItem[];
   pqcReadinessScore: number;
   totalFindings: number;
   findingsBySeverity: FindingsBySeverity;

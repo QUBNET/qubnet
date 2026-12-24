@@ -36,6 +36,7 @@ export * from './receiptInstruction';
 export * from './riskLevel';
 export * from './scanCoverage';
 export * from './scanSummary';
+export * from './scanSummaryScoreBreakdownItem';
 export * from './securityFinding';
 export * from './securityFindingScope';
 export * from './severityLevel';

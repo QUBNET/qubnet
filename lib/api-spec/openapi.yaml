@@ -800,6 +800,16 @@ components:
       properties:
         overallRiskLevel:
           $ref: "#/components/schemas/RiskLevel"
+        scoreBreakdown:
+          type: array
+          description: Points subtracted from 100 to reach the readiness score (minimum 10).
+          items:
+            type: object
+            properties:
+              label: { type: string }
+              pointsEach: { type: integer }
+              count: { type: integer }
+            required: [label, pointsEach, count]
         pqcReadinessScore:
           type: integer
         totalFindings:

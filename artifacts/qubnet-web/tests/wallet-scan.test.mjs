@@ -712,3 +712,16 @@ test("empty and Pump.fun tokens are hidden unless an account permission needs at
   assert.equal(holdingNoise({ ...h, delegate: id(9) }, address).hidden, false);
   assert.equal(holdingNoise({ ...h, closeAuthority: id(9) }, address).hidden, false);
 });
+
+test("the score breakdown adds up and the label rule is explained", async (t) => {
+  rpc(t);
+  const report = await scanWalletLive(input);
+  const lost = report.summary.scoreBreakdown.reduce((n, row) => n + row.pointsEach * row.count, 0);
+  assert.equal(report.summary.pqcReadinessScore, Math.max(10, 100 - lost));
+  globalThis.scanFixture = { report };
+  const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
+    createElement(Router, { ssrPath: "/" }, createElement(Overview))));
+  assert.match(html, /is the most severe finding, not an average/);
+  assert.match(html, /How are these calculated/);
+  assert.match(html, /Upgradeable program controlled by a single key/);
+});

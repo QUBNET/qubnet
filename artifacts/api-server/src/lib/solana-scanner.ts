@@ -664,13 +664,21 @@ function buildSecurityAnalysis(
   findings: SecurityFinding[];
   overallRiskLevel: RiskLevel;
   pqcReadinessScore: number;
+  scoreBreakdown: { label: string; pointsEach: number; count: number }[];
 } {
   const findings: SecurityFinding[] = [];
   let penalty = 0;
+  const deductions = new Map<string, { label: string; pointsEach: number; count: number }>();
+  const deduct = (label: string, points: number) => {
+    penalty += points;
+    const row = deductions.get(label) ?? { label, pointsEach: points, count: 0 };
+    row.count++;
+    deductions.set(label, row);
+  };
 
   // 1. Wallet Ed25519 exposure at rest
   if (wallet.exposure === "ON_CURVE_FUNDED") {
-    penalty += 30;
+    deduct("Funded wallet with a public Ed25519 key", 30);
     findings.push({
       id: "wallet-ed25519-exposed-at-rest",
       scope: "wallet",
@@ -686,7 +694,7 @@ function buildSecurityAnalysis(
         "Plan migration toward program-controlled off-curve PDA governance and, once audited and supported by Solana v1 transactions (4,096 B), stateless post-quantum signatures (NIST FIPS 204 ML-DSA) or state-hardened NIST SP 800-208 schemes.",
     });
   } else if (wallet.exposure === "ON_CURVE_EMPTY") {
-    penalty += 10;
+    deduct("Empty wallet with a public Ed25519 key", 10);
     findings.push({
       id: "wallet-ed25519-empty",
       scope: "wallet",
@@ -742,7 +750,7 @@ function buildSecurityAnalysis(
   // 2. Token delegate & close authority & Token-2022 extension risks
   for (const h of holdings) {
     if (h.riskFlags.includes("Token ownership mismatch")) {
-      penalty += 10;
+      deduct("Unexpected token account ownership", 10);
       findings.push({
         id: `owner-${h.tokenAccount}`,
         scope: "token",
@@ -759,7 +767,7 @@ function buildSecurityAnalysis(
       });
     }
     if (h.delegate) {
-      penalty += 12;
+      deduct("Active token delegate", 12);
       findings.push({
         id: `token-delegate-${h.tokenAccount.slice(0, 8)}`,
         scope: "token",
@@ -777,7 +785,7 @@ function buildSecurityAnalysis(
     }
 
     if (h.closeAuthority && h.closeAuthority !== wallet.address) {
-      penalty += 10;
+      deduct("Outside close authority on a token account", 10);
       findings.push({
         id: `token-close-auth-${h.tokenAccount.slice(0, 8)}`,
         scope: "token",
@@ -798,7 +806,7 @@ function buildSecurityAnalysis(
       RISKY_TOKEN_2022_EXTENSIONS.has(e),
     );
     if (riskyExts.length > 0) {
-      penalty += 8;
+      deduct("Sensitive Token-2022 extensions", 8);
       findings.push({
         id: `token2022-ext-${h.tokenAccount.slice(0, 8)}`,
         scope: "token",
@@ -836,7 +844,7 @@ function buildSecurityAnalysis(
     }
     if (prog.isUpgradeable === true) {
       if (prog.upgradeAuthorityOnCurve === true) {
-        penalty += 16;
+        deduct("Upgradeable program controlled by a single key", 16);
         findings.push({
           id: `prog-upgrade-eoa-${prog.programId.slice(0, 8)}`,
           scope: "program",
@@ -852,7 +860,7 @@ function buildSecurityAnalysis(
             "Prefer immutable programs or programs whose upgrade authority is an off-curve multisig/governance PDA with timelocks; avoid granting persistent approvals to single-key upgradeable programs.",
         });
       } else {
-        penalty += 8;
+        deduct("Other upgradeable program", 8);
         findings.push({
           id: `prog-upgrade-pda-${prog.programId.slice(0, 8)}`,
           scope: "program",
@@ -874,7 +882,7 @@ function buildSecurityAnalysis(
       prog.failedCount >= 2 &&
       prog.failedCount / Math.max(prog.invocationCount, 1) >= 0.4
     ) {
-      penalty += 5;
+      deduct("Program with a high failure rate", 5);
       findings.push({
         id: `prog-fail-rate-${prog.programId.slice(0, 8)}`,
         scope: "program",
@@ -895,7 +903,7 @@ function buildSecurityAnalysis(
       prog.programId === ED25519_PRECOMPILE_ID ||
       prog.programId === SECP256K1_PRECOMPILE_ID
     ) {
-      penalty += 6;
+      deduct("Program using elliptic-curve verification", 6);
       findings.push({
         id: `prog-ecc-precompile-${prog.programId.slice(0, 8)}`,
         scope: "program",
@@ -958,7 +966,7 @@ function buildSecurityAnalysis(
     (walletCurveStatus === "small_order_torsion" ||
       walletCurveStatus === "non_canonical_encoding")
   ) {
-    penalty += 15;
+    deduct("Non-standard Ed25519 address", 15);
     findings.push({
       id: "wallet-simd0376-anomaly",
       scope: "wallet",
@@ -1017,7 +1025,7 @@ function buildSecurityAnalysis(
     overallRiskLevel = "medium";
   }
 
-  return { findings, overallRiskLevel, pqcReadinessScore };
+  return { findings, overallRiskLevel, pqcReadinessScore, scoreBreakdown: [...deductions.values()] };
 }
 
 function buildSummary(
@@ -1583,7 +1591,7 @@ export async function scanWalletLive(
     }
   }
 
-  const summary = buildSummary(
+  const summary = { ...buildSummary(
     findings,
     overallRiskLevel === "low" && findings.some((f) => f.severity === "medium")
       ? "medium"
@@ -1593,7 +1601,7 @@ export async function scanWalletLive(
     programs,
     holdings,
     transactions,
-  );
+  ), scoreBreakdown: analysis.scoreBreakdown };
 
   return {
     mode: "live",

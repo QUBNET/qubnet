@@ -353,8 +353,16 @@ export interface FindingsBySeverity {
   info: number;
 }
 
+export type ScanSummaryScoreBreakdownItem = {
+  label: string;
+  pointsEach: number;
+  count: number;
+};
+
 export interface ScanSummary {
   overallRiskLevel: RiskLevel;
+  /** Points subtracted from 100 to reach the readiness score (minimum 10). */
+  scoreBreakdown?: ScanSummaryScoreBreakdownItem[];
   pqcReadinessScore: number;
   totalFindings: number;
   findingsBySeverity: FindingsBySeverity;

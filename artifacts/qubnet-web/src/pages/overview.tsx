@@ -1,6 +1,7 @@
 import { ScanIntro, ScanGuide } from "@/components/scan-intro";
 import { ReportComparison } from "@/components/report-comparison";
 import { Policy } from "@/components/squads";
+import { RiskExplainer } from "@/components/risk-explainer";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -152,6 +153,7 @@ export default function Overview() {
               <div className="mt-1.5 flex flex-wrap gap-x-3 font-mono text-[10px] text-muted-foreground">
                 {SEV_ORDER.map((s) => <span key={s}><span style={{ color: sevVar(s) }}>{r.summary.findingsBySeverity[s]}</span> {s}</span>)}
               </div>
+              <RiskExplainer report={r} />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
               <Stat label="SOL balance" value={fmtNum(r.wallet.solBalance,9)} sub={`${r.wallet.lamports.toLocaleString()} lamports · no fiat`} testId="text-sol-balance" />

@@ -36,6 +36,8 @@ export function exportSummaryMarkdown({ summary: s, coverage: c }: WalletScanRes
     `- Programs used: ${count(s.uniqueProgramsInteracted)}`,
     `- Transactions fetched: ${count(c.transactionsFetched)} (failed to fetch: ${count(c.transactionsFailedToFetch)})`,
     "",
+    "Risk label: the most severe finding. Score: 100 minus points for each issue (minimum 10; higher is better). The two are calculated separately.",
+    "",
     "Coverage is limited to available RPC history and may be incomplete.",
     "",
     "## PQC standards guidance (not certification)",
@@ -55,6 +57,7 @@ export function exportMarkdown(r: WalletScanResponse) {
   L.push(`# Qubnet Security Report`, "");
   L.push(`- Address: \`${r.wallet.address}\``, `- Network: ${r.network}`, `- RPC: ${r.rpcEndpoint}`, `- Scanned: ${r.scannedAt}`, `- Mode: ${r.mode} (read-only, no signatures requested)`, "");
   L.push(`## Summary`, `- Overall risk: **${s.overallRiskLevel}**`, `- PQC readiness score: ${s.pqcReadinessScore} (${coverageLabel(c)})`, `- Findings: ${s.totalFindings} (critical ${s.findingsBySeverity.critical}, high ${s.findingsBySeverity.high}, medium ${s.findingsBySeverity.medium}, low ${s.findingsBySeverity.low}, info ${s.findingsBySeverity.info})`, `- SOL balance: ${r.wallet.solBalance} SOL (no fiat valuation)`, "");
+  L.push("Risk label: the most severe finding. Score: 100 minus points for each issue (minimum 10; higher is better). The two are calculated separately.", ...(s.scoreBreakdown ?? []).map((row) => `- ${row.label}: ${row.count} × ${row.pointsEach} points`), "");
   L.push(`## Coverage`, `- Signatures scanned: ${c.signaturesScanned}`, `- Transactions fetched: ${c.transactionsFetched} (failed to fetch: ${c.transactionsFailedToFetch})`, `- More history available: ${c.hasMoreHistory}`, "Coverage reflects available RPC history only, not guaranteed full genesis history.", ...c.warnings.map((w) => `- Warning: ${w}`), "");
   L.push(`- History window (UTC): ${c.oldestBlockTime==null?'unknown':new Date(c.oldestBlockTime*1000).toISOString()} to ${c.newestBlockTime==null?'unknown':new Date(c.newestBlockTime*1000).toISOString()}`);
   const curve=r.pqcAssessment.curveAnalysis;

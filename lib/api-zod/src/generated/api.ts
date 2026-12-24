@@ -228,6 +228,11 @@ export const ScanWalletResponse = zod.object({
 }),
   "summary": zod.object({
   "overallRiskLevel": zod.enum(['low', 'medium', 'high', 'critical']),
+  "scoreBreakdown": zod.array(zod.object({
+  "label": zod.string(),
+  "pointsEach": zod.int(),
+  "count": zod.int()
+})).optional().describe('Points subtracted from 100 to reach the readiness score (minimum 10).'),
   "pqcReadinessScore": zod.int(),
   "totalFindings": zod.int(),
   "findingsBySeverity": zod.object({

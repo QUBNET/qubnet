@@ -161,6 +161,11 @@ export function mergeScan(prev: Report, page: Report): Report {
       page.summary.pqcReadinessScore,
     ),
     findingsBySeverity: counts,
+    // The breakdown must explain whichever page supplied the score.
+    scoreBreakdown: (prev.summary.pqcReadinessScore < page.summary.pqcReadinessScore
+      ? prev
+      : page
+    ).summary.scoreBreakdown,
     totalFindings: findings.length,
     uniqueAccountsTouched: accounts.length,
     onCurveAccountsTouched: accounts.filter((a) => a.onCurve).length,
