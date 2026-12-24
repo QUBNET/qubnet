@@ -26,6 +26,8 @@ import type {
 
 import type {
   AddressClassifyRequest,
+  AuthoritiesInput,
+  AuthoritySnapshot,
   ErrorResponse,
   HealthStatus,
   MainnetBlockhash200,
@@ -480,6 +482,78 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getReadAuthoritiesUrl = () => {
+
+
+
+
+  return `/api/scan/authorities`
+}
+
+/**
+ * @summary Read who currently controls programs, token mints and multisigs
+ */
+export const readAuthorities = async (authoritiesInput: AuthoritiesInput, options?: Parameters<typeof customFetch>[1]): Promise<AuthoritySnapshot> => {
+
+  return customFetch<AuthoritySnapshot>(getReadAuthoritiesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(authoritiesInput)
+  }
+);}
+
+
+
+
+
+export const getReadAuthoritiesMutationKey = () => ['readAuthorities'] as const;
+
+export const getReadAuthoritiesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readAuthorities>>, TError,ReadAuthoritiesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readAuthorities>>, TError,ReadAuthoritiesMutationVariables, TContext> => {
+
+const mutationKey = getReadAuthoritiesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readAuthorities>>, ReadAuthoritiesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  readAuthorities(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadAuthoritiesMutationResult = NonNullable<Awaited<ReturnType<typeof readAuthorities>>>
+    export type ReadAuthoritiesMutationBody = BodyType<AuthoritiesInput>
+    export type ReadAuthoritiesMutationError = ErrorType<void>
+    export type ReadAuthoritiesMutationVariables = {data: BodyType<AuthoritiesInput>}
+
+    /** @summary Read who currently controls programs, token mints and multisigs */
+export const useReadAuthorities = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readAuthorities>>, TError,ReadAuthoritiesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readAuthorities>>,
+        TError,
+        ReadAuthoritiesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadAuthoritiesMutationOptions(options), queryClient);
+    }
 
 export const getReadSquadsUrl = () => {
 

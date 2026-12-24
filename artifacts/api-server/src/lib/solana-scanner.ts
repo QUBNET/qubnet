@@ -2023,6 +2023,18 @@ export async function analyzeTransactionLive(
   const mlDsa44Fits = mlDsa44Total <= 4096;
   const xmssFits = xmssTotal <= 4096;
   const slhDsaFits = slhDsaTotal <= 4096;
+  // The totals above assume each public key is already stored on-chain. A format
+  // that carries it (draft SIMD-0759) needs these extra bytes per signer. Vector
+  // schemes keep their key commitment on-chain by design.
+  const falcon512WithKey = falcon512Total + signaturesCount * 897;
+  const mlDsa44WithKey = mlDsa44Total + signaturesCount * 1312;
+  const xmssWithKey = xmssTotal + signaturesCount * 68;
+  const slhDsaWithKey = slhDsaTotal + signaturesCount * 32;
+  const falcon512FitsWithKey = falcon512WithKey <= 4096;
+  const mlDsa44FitsWithKey = mlDsa44WithKey <= 4096;
+  const xmssFitsWithKey = xmssWithKey <= 4096;
+  const slhDsaFitsWithKey = slhDsaWithKey <= 4096;
+  const keyNote = ` These sizes assume each public key is already stored on-chain. Carried in the transaction, Falcon-512 is ~${falcon512WithKey.toLocaleString()} B (${falcon512FitsWithKey ? "fits" : "over"}) and ML-DSA-44 ~${mlDsa44WithKey.toLocaleString()} B (${mlDsa44FitsWithKey ? "fits" : "over"}).`;
 
   const v1HeaderLimitsNote =
     version === "1"
@@ -2038,11 +2050,12 @@ export async function analyzeTransactionLive(
   if (mlDsa44Fits) fitSummaryParts.push(`ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B)`);
   if (xmssFits) fitSummaryParts.push(`RFC 8391 XMSS (~${xmssTotal.toLocaleString()} B)`);
 
-  const pqcFitNote = mlDsa44Fits
+  const sizeNote = mlDsa44Fits
     ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), ${fitSummaryParts.join(", ")} fit within Solana's 4,096 B v1 cap. FIPS 205 SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceeds 4,096 B and awaits Solana's planned 2027 size increases.`
     : falcon512Fits
       ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), compact PQ schemes fit inside Solana's 4,096 B v1 cap (${fitSummaryParts.join(", ")}), while FIPS 204 ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B) and SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceed 4,096 B. Note: v1 transactions do not support ALTs, so fitting ML-DSA-44 requires reducing static accounts, splitting instructions, or waiting for Solana's planned 2027 size increases.`
       : `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), even Falcon-512 (~${falcon512Total.toLocaleString()} B) exceeds Solana's current 4,096 B v1 limit without reducing static accounts or splitting instructions (v1 does not support ALTs).`;
+  const pqcFitNote = sizeNote + keyNote;
 
   // Build accounts list with pre/post lamports and RFC 8032 + SIMD-0376 curve classification
   const preBalances = parsedTx.meta?.preBalances ?? [];
@@ -2488,8 +2501,10 @@ export async function analyzeTransactionLive(
   findings.push({
     id: "tx-pqc-sizing",
     scope: "pqc_standard",
-    severity: mlDsa44Fits ? "info" : falcon512Fits ? "low" : "medium",
-    title: mlDsa44Fits
+    severity: mlDsa44FitsWithKey ? "info" : falcon512Fits ? "low" : "medium",
+    title: mlDsa44Fits && !mlDsa44FitsWithKey
+      ? "ML-DSA-44 fits v1 only if its public key is already stored on-chain"
+      : mlDsa44Fits
       ? "Transaction fits Falcon-512, Vector XMSS, and ML-DSA-44 under v1 (4,096 B)"
       : falcon512Fits
         ? "Transaction fits Falcon-512 & Vector XMSS under v1, but exceeds 4,096 B for ML-DSA-44"
@@ -2540,6 +2555,10 @@ export async function analyzeTransactionLive(
       mlDsa44Fits,
       xmssFits,
       slhDsaFits,
+      falcon512FitsWithKey,
+      mlDsa44FitsWithKey,
+      xmssFitsWithKey,
+      slhDsaFitsWithKey,
       v1HeaderLimitsNote,
       note: pqcFitNote,
     },

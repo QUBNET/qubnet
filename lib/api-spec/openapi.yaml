@@ -67,6 +67,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /scan/authorities:
+    post:
+      operationId: readAuthorities
+      tags: [scan]
+      summary: Read who currently controls programs, token mints and multisigs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthoritiesInput' }
+      responses:
+        '200':
+          description: Current controlling roles per address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthoritySnapshot' }
+        '400': { description: Invalid request }
+        '502': { description: RPC unavailable }
   /scan/squads:
     post:
       operationId: readSquads
@@ -450,6 +468,10 @@ components:
           type: boolean
         slhDsaFits:
           type: boolean
+        falcon512FitsWithKey: { type: boolean, description: Fits when the public key also travels in the transaction. }
+        mlDsa44FitsWithKey: { type: boolean }
+        xmssFitsWithKey: { type: boolean }
+        slhDsaFitsWithKey: { type: boolean }
         v1HeaderLimitsNote:
           type: string
         note:
@@ -1268,6 +1290,37 @@ components:
         permissions: { type: integer }
         scheme: { type: string }
         family: { type: string, enum: [classical, lattice, hash, unknown] }
+    AuthoritiesInput:
+      type: object
+      required: [network, addresses]
+      properties:
+        network: { type: string, enum: [mainnet-beta, devnet, testnet, custom] }
+        rpcUrl: { type: string }
+        addresses:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { type: string, minLength: 32, maxLength: 44 }
+    AuthorityEntry:
+      type: object
+      required: [address, kind, roles]
+      properties:
+        address: { type: string }
+        kind: { type: string, enum: [program, mint, token-multisig, squads, missing, unsupported] }
+        roles:
+          type: object
+          additionalProperties: { type: string }
+    AuthoritySnapshot:
+      type: object
+      required: [network, genesisHash, slot, observedAt, entries]
+      properties:
+        network: { type: string }
+        genesisHash: { type: string }
+        slot: { type: integer }
+        observedAt: { type: string }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/AuthorityEntry' }
     SquadsPolicy:
       type: object
       required: [address, threshold, timeLock, controlled, members, partial]

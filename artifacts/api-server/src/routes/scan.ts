@@ -4,6 +4,7 @@ import {
   ClassifyAddressBody,
   InspectProgramsBody,
   ScanWalletBody, ReadSquadsBody, ReadSquadsResponse,
+  ReadAuthoritiesBody, ReadAuthoritiesResponse,
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
@@ -12,8 +13,20 @@ import {
   inspectProgramsLive,
   scanWalletLive, linkedPolicy,
 } from "../lib/solana-scanner";
+import { readAuthorities } from "../lib/authorities";
 
 const router: IRouter = Router();
+
+router.post('/scan/authorities', async (req,res)=>{
+  const parsed=ReadAuthoritiesBody.safeParse(req.body);
+  if(!parsed.success){res.status(400).json({error:'Provide 1 to 20 Solana addresses and a network.'});return;}
+  try {res.json(ReadAuthoritiesResponse.parse(await readAuthorities(parsed.data)));}
+  catch(err){
+    const message=err instanceof Error ? err.message : '';
+    if(/Invalid|required|not permitted|must use/.test(message)) res.status(400).json({error:message});
+    else res.status(502).json({error:'Unable to read authorities from RPC.'});
+  }
+});
 
 router.post('/scan/squads', async (req,res)=>{
   const parsed=ReadSquadsBody.safeParse(req.body);

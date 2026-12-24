@@ -19,7 +19,7 @@ function MixedBudget({tx}:{tx:TransactionAnalyzeResponse}) {
   return <div className="border-y border-border py-3 my-3 space-y-1 text-xs">
     <div className="font-mono uppercase text-primary">Mixed approval estimate · Falcon-512 + ML-DSA-44</div>
     <div className="font-semibold">{m.total.toLocaleString()} B / 4,096 B · {Math.abs(m.remaining).toLocaleString()} B {m.fits?'remaining':'over'}</div>
-    <p className="text-muted-foreground">{tx.pqcFit.wireEstimated?'Estimated':'Measured'} packet + 3,086 B (666 + 2,420). Retains native signatures. Excludes new accounts, keys, verifier instructions and version conversion. Only 1,010 B remains for all other data, so separate approvals may be needed. Not a reconstruction of the Squads test.</p>
+    <p className="text-muted-foreground">{tx.pqcFit.wireEstimated?'Estimated':'Measured'} packet + 3,086 B (666 + 2,420). Retains native signatures. Assumes both public keys are already on-chain; carrying them makes it {m.totalWithKeys.toLocaleString()} B ({m.fitsWithKeys?'fits':'over'}). Excludes new accounts, verifier instructions and version conversion. Only 1,010 B remains for all other data, so separate approvals may be needed. Not a reconstruction of the Squads test.</p>
   </div>;
 }
 
@@ -243,19 +243,21 @@ export default function Transactions() {
           >
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 mb-3">
               {[
-                { std: "NIST FIPS 206 (Draft)", name: "Falcon-512 (666 B/sig)", fits: result.pqcFit.falcon512Fits },
+                { std: "NIST FIPS 206 (Draft)", name: "Falcon-512 (666 B/sig)", fits: result.pqcFit.falcon512Fits, withKey: result.pqcFit.falcon512FitsWithKey },
                 { std: "Vector · DKKW25 (stateful)", name: "Winternitz (849 B/sig)", fits: result.pqcFit.vectorWinternitzFits },
                 { std: "Vector · DKKW25 (stateful)", name: "XMSS h=8 (1,037 B/sig)", fits: result.pqcFit.vectorXmssFits },
-                { std: "NIST FIPS 204", name: "ML-DSA-44 (2,420 B/sig)", fits: result.pqcFit.mlDsa44Fits },
-                { std: "NIST SP 800-208 (stateful)", name: "RFC 8391 XMSS (~2,500 B)", fits: result.pqcFit.xmssFits },
-                { std: "NIST FIPS 205", name: "SLH-DSA-128s (7,856 B/sig)", fits: result.pqcFit.slhDsaFits },
+                { std: "NIST FIPS 204", name: "ML-DSA-44 (2,420 B/sig)", fits: result.pqcFit.mlDsa44Fits, withKey: result.pqcFit.mlDsa44FitsWithKey },
+                { std: "NIST SP 800-208 (stateful)", name: "RFC 8391 XMSS (~2,500 B)", fits: result.pqcFit.xmssFits, withKey: result.pqcFit.xmssFitsWithKey },
+                { std: "NIST FIPS 205", name: "SLH-DSA-128s (7,856 B/sig)", fits: result.pqcFit.slhDsaFits, withKey: result.pqcFit.slhDsaFitsWithKey },
               ].map((item) => (
                 <div key={item.name} className="border border-border rounded-sm p-2.5 bg-background/60 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-mono text-[10px] uppercase text-muted-foreground truncate">{item.std}</div>
                     <div className="font-semibold text-[12.5px] truncate">{item.name}</div>
                   </div>
-                  {item.fits ? (
+                  {item.fits && item.withKey === false ? (
+                    <span className="font-mono text-[11px] text-primary text-right shrink-0">fits only if key<br />is on-chain</span>
+                  ) : item.fits ? (
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] text-accent shrink-0"><CheckCircle2 className="h-3.5 w-3.5" /> fits v1</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] shrink-0" style={{ color: sevVar("critical") }}><XCircle className="h-3.5 w-3.5" /> exceeds v1</span>
@@ -263,6 +265,7 @@ export default function Transactions() {
                 </div>
               ))}
             </div>
+            <p className="text-[11.5px] text-muted-foreground mb-1">Sizes assume each public key is already stored on-chain, unless a result says otherwise.</p>
             <MixedBudget tx={result}/>
             <p className="text-[12.5px] text-foreground/85">{result.pqcFit.note}</p>
             <p className="text-[11.5px] text-muted-foreground mt-1.5 font-mono">{result.pqcFit.v1HeaderLimitsNote}</p>

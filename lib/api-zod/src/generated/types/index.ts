@@ -8,6 +8,12 @@
 
 export * from './activityBucket';
 export * from './addressClassifyRequest';
+export * from './authoritiesInput';
+export * from './authoritiesInputNetwork';
+export * from './authorityEntry';
+export * from './authorityEntryKind';
+export * from './authorityEntryRoles';
+export * from './authoritySnapshot';
 export * from './curveAnalysis';
 export * from './errorResponse';
 export * from './exposureClass';

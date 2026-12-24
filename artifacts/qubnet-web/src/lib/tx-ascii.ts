@@ -120,7 +120,7 @@ export function renderFingerprintAscii(
   const f1 = `SIG  ${short(tx.signature, 10)}   SLOT ${tx.slot.toLocaleString()}`;
   const f2 = `SIZE ${tx.pqcFit.wireBytes} B / ${tx.pqcFit.txLimitBytes} B   STATUS ${statusTag}`;
   const f3 = `KEYS ${onCurve} ON-CURVE | ${pda} PDA | ${tx.programs.length} PROG`;
-  const f4 = `PQC  FALCON:${tx.pqcFit.falcon512Fits ? "OK" : "NO"}  XMSS:${tx.pqcFit.vectorXmssFits ? "OK" : "NO"}  ML-DSA:${tx.pqcFit.mlDsa44Fits ? "OK" : "NO"}`;
+  const f4 = `PQC  FALCON:${tx.pqcFit.falcon512Fits ? "OK" : "NO"}  XMSS:${tx.pqcFit.vectorXmssFits ? "OK" : "NO"}  ML-DSA:${tx.pqcFit.mlDsa44FitsWithKey ? "OK" : tx.pqcFit.mlDsa44Fits ? "KEY-ON-CHAIN" : "NO"}`;
 
   lines.push(`+${"-".repeat(innerW)}+`);
   lines.push(`| ${padRight(f1, innerW - 2)} |`);
@@ -228,6 +228,8 @@ export function renderPacketMapAscii(
   lines.push(
     `| ${padRight(`Mix: ${tx.pqcFit.wireEstimated?'est. ':''}wire + 3086 B; ${Math.abs(mix.remaining)} B ${mix.fits?'left':'over'}`,innerW-2)} |`,
     `| ${padRight('Native sigs kept; excludes verifier overhead',innerW-2)} |`,
+    `| ${padRight('Bars assume public keys are stored on-chain', innerW - 2)} |`,
+    `| ${padRight(`Carrying keys: ML-DSA-44 ${baseNoSigs + tx.signaturesCount * 3732} B ${tx.pqcFit.mlDsa44FitsWithKey ? "FITS" : "OVER"}`, innerW - 2)} |`,
     `+${padCenter(tx.pqcFit.supportsAlt ? "v0 | ALTs SUPPORTED" : "v1 / LEGACY | NO ALTs", innerW)}+`,
   );
 

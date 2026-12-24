@@ -3,6 +3,7 @@ import { compareReports } from "../src/lib/compare-reports";
 import { readReport } from "../src/lib/export";
 // pnpm --filter @workspace/qubnet-web test:scan
 import "./scan-dom.mjs";
+import "./watch.test.mjs";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import test from "node:test";

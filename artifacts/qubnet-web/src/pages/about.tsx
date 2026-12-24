@@ -30,7 +30,7 @@ export default function About() {
       <Panel kicker="01" title="What it is">
         <div className="space-y-2">
           <p>Qubnet is a read-only Solana post-quantum readiness auditor. Paste a public address or connect a wallet. Scans never ask for a signature.</p>
-          <p>It checks wallet keys, programs and upgrade authorities, holdings, transactions and Squads v4 multisigs. It also has an experimental ML-DSA-44 identity studio.</p>
+          <p>It checks wallet keys, programs and upgrade authorities, holdings, transactions and Squads v4 multisigs. It can also watch for changes to upgrade, multisig and token authorities. It also has an experimental ML-DSA-44 identity studio.</p>
           <p>Designed by Samuele Piccinelli, physics PhD researcher at IBM Research Europe – Zurich, whose published work is in quantum computing and chemistry.</p>
           <p className="flex flex-wrap gap-4">
             <Ext href="https://research.ibm.com/people/samuele-piccinelli">IBM profile</Ext>
@@ -47,6 +47,7 @@ export default function About() {
           <li>Every address, program ID or transaction signature you scan goes to Qubnet's server, which looks it up through a Solana RPC provider. For Mainnet this can be a third-party provider such as Helius.</li>
           <li>A custom RPC URL also goes to the server. These URLs often contain API keys. Private and local addresses are blocked.</li>
           <li>Qubnet's server log records the request method, path without its query string, status and timing. It does not record request bodies, so it does not record scanned addresses or custom RPC URLs. Replit keeps published-app logs for 30 days. RPC and hosting providers keep their own records, which Qubnet does not control.</li>
+          <li>Authority watch saves your approved baseline in this browser, without the RPC URL. While Qubnet is open, the watched addresses are sent to the server for each check.</li>
           <li>Comparing saved reports happens in your browser. Full JSON and Markdown exports include the address, balances and RPC endpoint. The redacted summary leaves those out.</li>
           <li>In the Signing Studio, the ML-DSA-44 private key stays in the tab and is discarded when you leave. Publishing a memo is signed in your own wallet.</li>
           <li>Replit analytics loads on every page of the published site and reads the page URL, referrer, screen size and language. If you open a transaction from scan results, its signature is part of that URL.</li>

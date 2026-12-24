@@ -161,6 +161,11 @@ export interface TxPqcFit {
   mlDsa44Fits: boolean;
   xmssFits: boolean;
   slhDsaFits: boolean;
+  /** Fits when the public key also travels in the transaction. */
+  falcon512FitsWithKey?: boolean;
+  mlDsa44FitsWithKey?: boolean;
+  xmssFitsWithKey?: boolean;
+  slhDsaFitsWithKey?: boolean;
   v1HeaderLimitsNote: string;
   note: string;
 }
@@ -659,6 +664,56 @@ export interface SquadsMember {
   permissions: number;
   scheme: string;
   family: SquadsMemberFamily;
+}
+
+export type AuthoritiesInputNetwork = typeof AuthoritiesInputNetwork[keyof typeof AuthoritiesInputNetwork];
+
+
+export const AuthoritiesInputNetwork = {
+  'mainnet-beta': 'mainnet-beta',
+  devnet: 'devnet',
+  testnet: 'testnet',
+  custom: 'custom',
+} as const;
+
+export interface AuthoritiesInput {
+  network: AuthoritiesInputNetwork;
+  rpcUrl?: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     * @items.minLength 32
+     * @items.maxLength 44
+     */
+  addresses: string[];
+}
+
+export type AuthorityEntryKind = typeof AuthorityEntryKind[keyof typeof AuthorityEntryKind];
+
+
+export const AuthorityEntryKind = {
+  program: 'program',
+  mint: 'mint',
+  'token-multisig': 'token-multisig',
+  squads: 'squads',
+  missing: 'missing',
+  unsupported: 'unsupported',
+} as const;
+
+export type AuthorityEntryRoles = {[key: string]: string};
+
+export interface AuthorityEntry {
+  address: string;
+  kind: AuthorityEntryKind;
+  roles: AuthorityEntryRoles;
+}
+
+export interface AuthoritySnapshot {
+  network: string;
+  genesisHash: string;
+  slot: number;
+  observedAt: string;
+  entries: AuthorityEntry[];
 }
 
 export interface SquadsPolicy {

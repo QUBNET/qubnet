@@ -13,6 +13,8 @@ import Signing from '@/pages/signing';
 import Standards from '@/pages/standards';
 import Observatory from '@/pages/observatory';
 import About from '@/pages/about';
+import Watch from '@/pages/watch';
+import { WatchProvider } from '@/context/watch-context';
 import { Shell } from '@/components/shell';
 import { ScanProvider } from '@/context/scan-context';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
@@ -32,6 +34,7 @@ function Router() {
           <Route path="/standards" component={Standards} />
           <Route path="/observatory" component={Observatory} />
           <Route path="/signing" component={Signing} />
+          <Route path="/watch" component={Watch} />
           <Route path="/about" component={About} />
           <Route component={NotFound} />
         </Switch>
@@ -50,9 +53,11 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ScanProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <Router />
-          </WouterRouter>
+          <WatchProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+              <Router />
+            </WouterRouter>
+          </WatchProvider>
         </ScanProvider>
         <Toaster />
       </TooltipProvider>

@@ -18,6 +18,11 @@ export interface TxPqcFit {
   mlDsa44Fits: boolean;
   xmssFits: boolean;
   slhDsaFits: boolean;
+  /** Fits when the public key also travels in the transaction. */
+  falcon512FitsWithKey?: boolean;
+  mlDsa44FitsWithKey?: boolean;
+  xmssFitsWithKey?: boolean;
+  slhDsaFitsWithKey?: boolean;
   v1HeaderLimitsNote: string;
   note: string;
 }

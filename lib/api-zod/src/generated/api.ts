@@ -115,6 +115,36 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+/**
+ * @summary Read who currently controls programs, token mints and multisigs
+ */
+export const readAuthoritiesBodyAddressesItemMin = 32;
+export const readAuthoritiesBodyAddressesItemMax = 44;
+
+export const readAuthoritiesBodyAddressesMin = 1;
+export const readAuthoritiesBodyAddressesMax = 20;
+
+
+
+export const ReadAuthoritiesBody = zod.object({
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "rpcUrl": zod.string().optional(),
+  "addresses": zod.array(zod.string().min(readAuthoritiesBodyAddressesItemMin).max(readAuthoritiesBodyAddressesItemMax)).min(readAuthoritiesBodyAddressesMin).max(readAuthoritiesBodyAddressesMax)
+})
+
+export const ReadAuthoritiesResponse = zod.object({
+  "network": zod.string(),
+  "genesisHash": zod.string(),
+  "slot": zod.int(),
+  "observedAt": zod.string(),
+  "entries": zod.array(zod.object({
+  "address": zod.string(),
+  "kind": zod.enum(['program', 'mint', 'token-multisig', 'squads', 'missing', 'unsupported']),
+  "roles": zod.record(zod.string(), zod.string())
+}))
+})
+
+
 export const readSquadsBodyAddressMin = 32;
 export const readSquadsBodyAddressMax = 44;
 
@@ -459,6 +489,10 @@ export const AnalyzeTransactionResponse = zod.object({
   "mlDsa44Fits": zod.boolean(),
   "xmssFits": zod.boolean(),
   "slhDsaFits": zod.boolean(),
+  "falcon512FitsWithKey": zod.boolean().optional().describe('Fits when the public key also travels in the transaction.'),
+  "mlDsa44FitsWithKey": zod.boolean().optional(),
+  "xmssFitsWithKey": zod.boolean().optional(),
+  "slhDsaFitsWithKey": zod.boolean().optional(),
   "v1HeaderLimitsNote": zod.string(),
   "note": zod.string()
 }),

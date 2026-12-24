@@ -1,8 +1,9 @@
 import { type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal, Activity, Info } from "lucide-react";
+import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal, Activity, Info, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
+import { useWatch } from "@/context/watch-context";
 import { exportJson, exportMarkdown, exportSummaryMarkdown } from "@/lib/export";
 import { short, sevVar } from "@/lib/format";
 import type { WalletScanResponse } from "@workspace/api-client-react";
@@ -20,7 +21,8 @@ const NAV = [
   { href: "/standards", label: "PQC Standards", code: "06", icon: FileBadge },
   { href: "/signing", label: "PQC Signing Studio", code: "07", icon: KeyRound },
   { href: "/observatory", label: "Quantum Observatory", code: "08", icon: Activity },
-  { href: "/about", label: "About", code: "09", icon: Info },
+  { href: "/watch", label: "Authority Watch", code: "09", icon: Eye },
+  { href: "/about", label: "About", code: "10", icon: Info },
 ];
 
 function Mark() {
@@ -75,6 +77,9 @@ function FullReportDownload({ report, format }: {
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const { report, isScanning } = useScan();
+  const watch = useWatch();
+  const alerts = watch?.changes.length ?? 0;
+  const unverified = Boolean(watch?.baseline && watch.error);
   return (
     <div className="min-h-[100dvh] md:grid md:grid-cols-[232px_1fr]">
       <aside className="bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-[100dvh] flex md:flex-col border-r border-sidebar-border">
@@ -96,6 +101,11 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span className="font-mono text-[10px] text-sidebar-foreground/35 hidden md:inline">{n.code}</span>
                 <n.icon className="h-4 w-4" />
                 <span className="hidden sm:inline">{n.label}</span>
+                {n.href === "/watch" && (alerts > 0 || unverified) && (
+                  <span className="ml-auto rounded-sm bg-destructive px-1.5 font-mono text-[10px] text-destructive-foreground" data-testid="badge-watch">
+                    {alerts || "!"}<span className="sr-only">{alerts ? " authority changes" : " authority check failed"}</span>
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -134,6 +144,11 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>}
+        {alerts > 0 && loc !== "/watch" && (
+          <div role="alert" className="border-b border-destructive/40 bg-destructive/10 px-4 md:px-6 py-2 text-sm">
+            Authority watch: {alerts} change{alerts === 1 ? "" : "s"} from your approved baseline. <Link href="/watch" className="underline font-semibold">Review</Link>
+          </div>
+        )}
         <main className="px-4 md:px-6 py-5 max-w-[1440px]">{children}</main>
       </div>
     </div>

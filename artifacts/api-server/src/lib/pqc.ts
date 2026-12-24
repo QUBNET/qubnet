@@ -45,9 +45,9 @@ export function buildPqcAssessment(): PqcAssessment {
         publicKeyBytes: "1,312 – 2,592 bytes (ML-DSA-44: 1,312 B)",
         solanaTxFit: "fits_v1_4096",
         auditStatus:
-          "Finalized NIST federal standard (FIPS 204). Planned for Solana's PQ Key Registry (targeted December 2026) and live in Blueshift Vector (solana-ml-dsa, ~262k CU advance, 21,932 B account); Solana verifiers currently lack independent audits.",
+          "Finalized NIST federal standard (FIPS 204). Planned for Solana's PQ Key Registry (targeted February 2027) and live in Blueshift Vector (solana-ml-dsa, ~262k CU advance, 21,932 B account); Solana verifiers currently lack independent audits.",
         guidance:
-          "Primary finalized stateless lattice signature standard. ML-DSA-44 (2,420 B) exceeds Solana's 1,232 B legacy limit and fits inside v1 (4,096 B) when static account counts stay within budget (note: v1 does not support ALTs).",
+          "Primary finalized stateless lattice signature standard. ML-DSA-44 (2,420 B) exceeds Solana's 1,232 B legacy limit and fits inside v1 (4,096 B) when static account counts stay within budget (note: v1 does not support ALTs). That assumes the 1,312 B public key is already stored on-chain; carrying it too uses 3,732 B and leaves 364 B for everything else.",
       },
       {
         standardId: "Solana / Vector (DKKW25)",
