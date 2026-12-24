@@ -16,12 +16,15 @@ run = "pnpm --filter @workspace/qubnet-web run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/qubnet-web", "run", "build" ]
-serve = "static"
-publicDir = "artifacts/qubnet-web/dist/public"
 
-[[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
+[services.production.run]
+args = ["node", "artifacts/qubnet-web/server.mjs"]
+
+[services.production.run.env]
+PORT = "25198"
+
+[services.production.health.startup]
+path = "/"
 
 [services.env]
 PORT = "25198"
