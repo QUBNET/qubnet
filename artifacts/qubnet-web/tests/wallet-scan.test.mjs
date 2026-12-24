@@ -6,6 +6,8 @@ import "./scan-dom.mjs";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import About, { SCORE_WEIGHTS } from "../src/pages/about";
 import { groupTokenFindings } from "../../api-server/src/lib/group-findings";
 import { holdingNoise } from "../src/lib/format";
 import assert from "node:assert/strict";
@@ -724,4 +726,13 @@ test("the score breakdown adds up and the label rule is explained", async (t) =>
   assert.match(html, /is the most severe finding, not an average/);
   assert.match(html, /How are these calculated/);
   assert.match(html, /Upgradeable program controlled by a single key/);
+});
+
+test("the About page publishes the same weights the server applies", () => {
+  const server = readFileSync("../api-server/src/lib/solana-scanner.ts", "utf8");
+  const used = [...server.matchAll(/deduct\("([^"]+)", (\d+)\)/g)].map((m) => `${m[1]}:${m[2]}`).sort();
+  assert.deepEqual(SCORE_WEIGHTS.map(([label, points]) => `${label}:${points}`).sort(), used);
+  const html = renderToStaticMarkup(createElement(About));
+  assert.match(html, /max\(10, 100 − sum of deductions\)/);
+  assert.match(html, /not affiliated with or endorsed by IBM or Solana/);
 });

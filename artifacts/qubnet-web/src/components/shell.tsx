@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal, Activity } from "lucide-react";
+import { KeyRound, Radar, Boxes, Wallet, FileBadge, Lock, FileJson, FileText, Layers, Terminal, Activity, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useScan } from "@/context/scan-context";
 import { exportJson, exportMarkdown, exportSummaryMarkdown } from "@/lib/export";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/standards", label: "PQC Standards", code: "06", icon: FileBadge },
   { href: "/signing", label: "PQC Signing Studio", code: "07", icon: KeyRound },
   { href: "/observatory", label: "Quantum Observatory", code: "08", icon: Activity },
+  { href: "/about", label: "About", code: "09", icon: Info },
 ];
 
 function Mark() {

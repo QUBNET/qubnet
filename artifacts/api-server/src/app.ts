@@ -42,4 +42,14 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
+// Express would print a bad request body's parse error, which can quote the
+// body. Answer body errors here so scanned addresses and RPC URLs are not logged.
+app.use((err: { type?: string; status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!err.type) {
+    next(err);
+    return;
+  }
+  res.status(err.status ?? 400).json({ error: "Invalid request body." });
+});
+
 export default app;

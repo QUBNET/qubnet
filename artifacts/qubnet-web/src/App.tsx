@@ -12,6 +12,7 @@ import AsciiStudio from '@/pages/ascii-studio';
 import Signing from '@/pages/signing';
 import Standards from '@/pages/standards';
 import Observatory from '@/pages/observatory';
+import About from '@/pages/about';
 import { Shell } from '@/components/shell';
 import { ScanProvider } from '@/context/scan-context';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
@@ -31,6 +32,7 @@ function Router() {
           <Route path="/standards" component={Standards} />
           <Route path="/observatory" component={Observatory} />
           <Route path="/signing" component={Signing} />
+          <Route path="/about" component={About} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

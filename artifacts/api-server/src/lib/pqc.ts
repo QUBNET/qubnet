@@ -45,7 +45,7 @@ export function buildPqcAssessment(): PqcAssessment {
         publicKeyBytes: "1,312 – 2,592 bytes (ML-DSA-44: 1,312 B)",
         solanaTxFit: "fits_v1_4096",
         auditStatus:
-          "Finalized NIST federal standard (FIPS 204). Planned for Solana's Q1 2027 PQ Key Registry and live in Blueshift Vector (solana-ml-dsa, ~262k CU advance, 21,932 B account); Solana verifiers currently lack independent audits.",
+          "Finalized NIST federal standard (FIPS 204). Planned for Solana's PQ Key Registry (targeted December 2026) and live in Blueshift Vector (solana-ml-dsa, ~262k CU advance, 21,932 B account); Solana verifiers currently lack independent audits.",
         guidance:
           "Primary finalized stateless lattice signature standard. ML-DSA-44 (2,420 B) exceeds Solana's 1,232 B legacy limit and fits inside v1 (4,096 B) when static account counts stay within budget (note: v1 does not support ALTs).",
       },
@@ -84,7 +84,7 @@ export function buildPqcAssessment(): PqcAssessment {
         publicKeyBytes: "32 – 64 bytes (128s: 32 B)",
         solanaTxFit: "exceeds_v1_4096",
         auditStatus:
-          "Finalized NIST federal standard (FIPS 205). Planned as the conservative hash-based recovery option in Solana's Q1 2027 PQ Key Registry; RustCrypto slh-dsa warns of high stack usage and is unaudited.",
+          "Finalized NIST federal standard (FIPS 205). Planned as the conservative hash-based recovery option in Solana's PQ Key Registry; RustCrypto slh-dsa warns of high stack usage and is unaudited.",
         guidance:
           "Zero signing state and pure hash-function assumptions, making it the strongest hedge against lattice cryptanalysis. Even SLH-DSA-128s (7,856 B) exceeds today's 4,096 B v1 cap, motivating Anza's planned post-4,096 B transaction size increase.",
       },
@@ -105,7 +105,7 @@ export function buildPqcAssessment(): PqcAssessment {
     solanaLimits: {
       legacyTxBytes: 1232,
       v1TxBytes: 4096,
-      note: "Solana legacy/v0 transactions cap at 1,232 bytes. Transaction v1 (SIMD-0385, live on Mainnet since epoch 1035 / Sept 2026) raises the limit to 4,096 bytes and embeds compute, heap, loaded-data, and priority-fee limits in the message header — however, v1 transactions do NOT support Address Lookup Tables (ALTs). Anza plans to raise the transaction size limit further with the March 31, 2027 Phase 1 PQ deployment.",
+      note: "Solana legacy/v0 transactions cap at 1,232 bytes. Transaction v1 (SIMD-0385, live on Mainnet since epoch 1035 / Sept 2026) raises the limit to 4,096 bytes and embeds compute, heap, loaded-data, and priority-fee limits in the message header — however, v1 transactions do NOT support Address Lookup Tables (ALTs). Solana's roadmap targets 8 KB in January 2027 and 12 KB in February 2027.",
     },
     solanaRoadmap: [
       {
@@ -118,8 +118,8 @@ export function buildPqcAssessment(): PqcAssessment {
       },
       {
         phase: "Phase 1 — Assets",
-        title: "PQ Key Registry + SIMD-0579 + Larger Tx Cap",
-        target: "March 31, 2027",
+        title: "PQ Signatures, Key Registry + Larger Tx Cap",
+        target: "February 2027",
         status: "planned",
         detail:
           "Native program lets wallets commit a 32-byte Merkle root of multi-scheme backup keys (Falcon-512, ML-DSA-44, SLH-DSA-128s) for ~0.0014 SOL refundable deposit. SIMD-0579 (Keccak-p1600) halves on-chain PQ verification cost.",
@@ -131,6 +131,14 @@ export function buildPqcAssessment(): PqcAssessment {
         status: "prototype",
         detail:
           "Zero-knowledge proof (~400 kB, ~55 ms) proves knowledge of a wallet's SHA-512 seed so seed-derived Ed25519 accounts can bind PQ keys without changing addresses, even post-Q-day. Non-seed imported keys require a separate migration.",
+      },
+      {
+        phase: "Consensus safety",
+        title: "Post-quantum finality (SIMD-0772)",
+        target: "February 2027",
+        status: "planned",
+        detail:
+          "Adds ML-DSA-44 finality votes beside Alpenglow so a finalized block cannot be reverted even if elliptic-curve cryptography is broken.",
       },
       {
         phase: "Phase 2 — Liveness",

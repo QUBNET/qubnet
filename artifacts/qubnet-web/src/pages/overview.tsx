@@ -199,7 +199,7 @@ export default function Overview() {
           {/* PQ Migration Readiness Checklist */}
           <Panel
             kicker="02B"
-            title="Solana post-quantum migration readiness (Phase 1: March 31, 2027)"
+            title="Solana post-quantum migration readiness (target: February 2027)"
             testId="panel-pq-readiness"
             right={<span className="font-mono text-[10px] uppercase text-muted-foreground">PQ Key Registry · Ed25519-PoKoS · Quantumglow</span>}
           >
@@ -216,7 +216,7 @@ export default function Overview() {
                 </p>
               </div>
               <div className="border border-border rounded-sm p-3 bg-background/60 space-y-1">
-                <div className="font-mono text-[10px] uppercase text-muted-foreground">2 · PQ Key Registry (Q1 2027)</div>
+                <div className="font-mono text-[10px] uppercase text-muted-foreground">2 · PQ Key Registry (planned)</div>
                 <div className="font-semibold">Multi-scheme backup commitment</div>
                 <p className="text-muted-foreground leading-snug">
                   Plan to register a 32-byte Merkle root (~0.0014 SOL refundable deposit) combining a compact lattice key (Falcon-512 / ML-DSA-44) and a hash-based backup (SLH-DSA-128s) for cryptographic agility.

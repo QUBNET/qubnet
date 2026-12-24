@@ -956,7 +956,7 @@ function buildSecurityAnalysis(
       evidence: `Account owner is ${wallet.owner}.`,
       standardRef: "Solana Quantumglow Roadmap",
       recommendation:
-        "Register multi-scheme PQ backup keys for the stake/withdraw/authorized-voter keys once the Q1 2027 PQ Key Registry launches.",
+        "Register multi-scheme PQ backup keys for the stake/withdraw/authorized-voter keys once the PQ Key Registry launches.",
     });
   }
 
@@ -994,7 +994,7 @@ function buildSecurityAnalysis(
     severity: "info",
     title: "Post-quantum standards conformance and Solana 2027 PQ roadmap",
     description:
-      "Solana native transactions currently rely on Ed25519, with Phase 1 asset protection (PQ Key Registry + SIMD-0579 Keccak-p1600 + larger tx cap) targeted for March 31, 2027 and Phase 2 consensus (Quantumglow: BLS12-381 -> Ax) targeted for end of 2027. Inside today's 4,096 B v1 format (which does not support ALTs), Falcon-512 (666 B), Vector Winternitz/XMSS (849/1,037 B), and ML-DSA-44 (2,420 B) fit, whereas FIPS 205 SLH-DSA-128s (7,856 B) exceeds 4,096 B.",
+      "Solana native transactions currently rely on Ed25519, with Phase 1 asset protection (PQ Key Registry + SIMD-0579 Keccak-p1600 + larger tx cap) targeted for February 2027, alongside post-quantum consensus safety, and Quantumglow (BLS12-381 -> Ax) targeted for end of 2027. Inside today's 4,096 B v1 format (which does not support ALTs), Falcon-512 (666 B), Vector Winternitz/XMSS (849/1,037 B), and ML-DSA-44 (2,420 B) fit, whereas FIPS 205 SLH-DSA-128s (7,856 B) exceeds 4,096 B.",
     affectedAddress: null,
     affectedLabel: `${onCurveCount} on-curve account(s) in scan`,
     evidence:
@@ -2039,9 +2039,9 @@ export async function analyzeTransactionLive(
   if (xmssFits) fitSummaryParts.push(`RFC 8391 XMSS (~${xmssTotal.toLocaleString()} B)`);
 
   const pqcFitNote = mlDsa44Fits
-    ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), ${fitSummaryParts.join(", ")} fit within Solana's 4,096 B v1 cap. FIPS 205 SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceeds 4,096 B and awaits Anza's planned post-4,096 B increase (March 2027).`
+    ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), ${fitSummaryParts.join(", ")} fit within Solana's 4,096 B v1 cap. FIPS 205 SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceeds 4,096 B and awaits Solana's planned 2027 size increases.`
     : falcon512Fits
-      ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), compact PQ schemes fit inside Solana's 4,096 B v1 cap (${fitSummaryParts.join(", ")}), while FIPS 204 ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B) and SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceed 4,096 B. Note: v1 transactions do not support ALTs, so fitting ML-DSA-44 requires reducing static accounts, splitting instructions, or waiting for Anza's planned March 2027 size increase.`
+      ? `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), compact PQ schemes fit inside Solana's 4,096 B v1 cap (${fitSummaryParts.join(", ")}), while FIPS 204 ML-DSA-44 (~${mlDsa44Total.toLocaleString()} B) and SLH-DSA-128s (~${slhDsaTotal.toLocaleString()} B) exceed 4,096 B. Note: v1 transactions do not support ALTs, so fitting ML-DSA-44 requires reducing static accounts, splitting instructions, or waiting for Solana's planned 2027 size increases.`
       : `At ${wireBytes.toLocaleString()} wire bytes (${signaturesCount} signature${signaturesCount === 1 ? "" : "s"}), even Falcon-512 (~${falcon512Total.toLocaleString()} B) exceeds Solana's current 4,096 B v1 limit without reducing static accounts or splitting instructions (v1 does not support ALTs).`;
 
   // Build accounts list with pre/post lamports and RFC 8032 + SIMD-0376 curve classification
@@ -2501,7 +2501,7 @@ export async function analyzeTransactionLive(
     standardRef: "NIST FIPS 204 / 205 / 206 / SIMD-0385 (4,096 B v1)",
     recommendation: mlDsa44Fits
       ? "This payload fits compact and ML-DSA-44 post-quantum signatures inside Solana's 4,096 B v1 format."
-      : "Note that Solana v1 does NOT support Address Lookup Tables (ALTs). Reduce static accounts, split account-heavy instructions, use Falcon-512 (666 B), or plan for Anza's March 2027 post-4,096 B transaction size increase.",
+      : "Note that Solana v1 does NOT support Address Lookup Tables (ALTs). Reduce static accounts, split account-heavy instructions, use Falcon-512 (666 B), or plan for Solana's 2027 transaction size increases.",
   });
 
   const severityOrder: Record<string, number> = {
