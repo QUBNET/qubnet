@@ -36,7 +36,7 @@ export default function About() {
           <p className="flex flex-wrap gap-4">
             <Ext href="https://research.ibm.com/people/samuele-piccinelli">IBM profile</Ext>
             <Ext href="https://orcid.org/0000-0003-3782-7565">ORCID</Ext>
-            <Ext href="https://github.com/spiccinelli">GitHub</Ext>
+            <Ext href="https://github.com/spicciinelli">GitHub</Ext>
           </p>
           <p className="text-muted-foreground">Qubnet is an independent project. It is not affiliated with or endorsed by IBM or Solana.</p>
         </div>
