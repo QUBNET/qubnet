@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#DAD9D2" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="panel" x1="702" y1="80" x2="1134" y2="545" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1B2438"/>
+      <stop offset="1" stop-color="#101827"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="827" y1="190" x2="1064" y2="474" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF4A1C" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#FF4A1C" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="#F6F5F0"/>
+  <rect width="1200" height="630" fill="url(#grid)" opacity=".38"/>
+  <rect width="12" height="630" fill="#FF4A1C"/>
+  <path d="M0 147H1200" stroke="#DAD9D2"/>
+
+  <rect x="68" y="49" width="50" height="50" rx="9" fill="#111827"/>
+  <rect x="73" y="54" width="40" height="40" rx="5" stroke="#FF4A1C" stroke-width="2.5"/>
+  <circle cx="91" cy="72" r="10" stroke="#F8F7F2" stroke-width="3"/>
+  <path d="M98.5 79.5L106 87" stroke="#FF4A1C" stroke-width="4" stroke-linecap="square"/>
+  <text x="133" y="75" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="3">QUBNET</text>
+  <text x="134" y="96" fill="#72777F" font-family="DejaVu Sans Mono, monospace" font-size="10" letter-spacing="2">SOLANA QUANTUM EXPOSURE</text>
+
+  <circle cx="76" cy="190" r="4" fill="#FF4A1C"/>
+  <text x="90" y="194" fill="#B83B1B" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700" letter-spacing="2">READ-ONLY CHAIN ANALYSIS</text>
+
+  <text x="68" y="267" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">Solana quantum</text>
+  <text x="68" y="326" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">exposure, with</text>
+  <text x="68" y="385" fill="#111827" font-family="DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">clear evidence.</text>
+
+  <text x="70" y="433" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">Analyze wallet and program authorities. Explore post-quantum</text>
+  <text x="70" y="460" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">identity proofs and Mainnet receipts—with a clear boundary</text>
+  <text x="70" y="487" fill="#4D5561" font-family="DejaVu Sans, Arial, sans-serif" font-size="17">between publication and on-chain verification.</text>
+
+  <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing=".8">
+    <rect x="70" y="530" width="123" height="30" rx="3" fill="#F6F5F0" stroke="#C8C8C1"/>
+    <text x="84" y="549" fill="#414A59">PUBLIC RPC</text>
+    <rect x="203" y="530" width="153" height="30" rx="3" fill="#F6F5F0" stroke="#C8C8C1"/>
+    <text x="217" y="549" fill="#414A59">LOCAL PQC PROOFS</text>
+    <rect x="366" y="530" width="162" height="30" rx="3" fill="#F6F5F0" stroke="#C8C8C1"/>
+    <text x="380" y="549" fill="#414A59">MAINNET RECEIPTS</text>
+  </g>
+
+  <rect x="690" y="80" width="442" height="470" rx="8" fill="url(#panel)"/>
+  <rect x="690" y="80" width="442" height="470" rx="8" fill="url(#glow)"/>
+  <path d="M690 145H1132" stroke="#364155"/>
+  <text x="724" y="119" fill="#F6F5F0" font-family="DejaVu Sans Mono, monospace" font-size="11" font-weight="700" letter-spacing="1.4">EVIDENCE, NOT ASSUMPTION</text>
+  <circle cx="1090" cy="113" r="5" fill="#FF4A1C"/>
+
+  <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">
+    <text x="724" y="178" fill="#FF704D">01 / OBSERVED</text>
+    <text x="724" y="201" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Public Solana RPC data</text>
+    <text x="724" y="222" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Reported slots, balances, authorities and activity</text>
+  </g>
+  <path d="M724 240H1098" stroke="#364155"/>
+
+  <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">
+    <text x="724" y="273" fill="#FF704D">02 / LOCAL</text>
+    <text x="724" y="296" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Post-quantum identity proof</text>
+    <text x="724" y="317" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Experimental signing and local verification</text>
+  </g>
+  <path d="M724 335H1098" stroke="#364155"/>
+
+  <g font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">
+    <text x="724" y="368" fill="#FF704D">03 / MAINNET RECEIPT</text>
+    <text x="724" y="391" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="0">Memo publication, finalized</text>
+    <text x="724" y="412" fill="#AAB3C2" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0">Confirms a record hash was published—not PQ verification</text>
+  </g>
+
+  <rect x="718" y="443" width="386" height="77" rx="4" fill="#111827" stroke="#694538"/>
+  <rect x="718" y="443" width="3" height="77" rx="1.5" fill="#FF4A1C"/>
+  <text x="739" y="468" fill="#FF704D" font-family="DejaVu Sans Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">ON-CHAIN PQ ENFORCEMENT</text>
+  <text x="739" y="494" fill="#F6F5F0" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="700">Not claimed as deployed</text>
+
+  <text x="70" y="600" fill="#838992" font-family="DejaVu Sans Mono, monospace" font-size="9" letter-spacing="1.4">QUBNET · SOLANA QUANTUM EXPOSURE &amp; POST-QUANTUM IDENTITY</text>
+  <text x="1128" y="600" text-anchor="end" fill="#838992" font-family="DejaVu Sans Mono, monospace" font-size="9" letter-spacing="1.2">QUBNETZIP.REPLIT.APP</text>
+</svg>
