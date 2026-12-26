@@ -38,6 +38,8 @@ import type {
   PqcAssessment,
   ProgramInspectRequest,
   ProgramInspectResponse,
+  ProgramMap,
+  ProgramMapInput,
   ReceiptInput,
   SquadsInput,
   SquadsPolicy,
@@ -710,6 +712,78 @@ export const useCheckBn254 = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getCheckBn254MutationOptions(options), queryClient);
+    }
+
+export const getMapProgramUrl = () => {
+
+
+
+
+  return `/api/scan/program-map`
+}
+
+/**
+ * @summary List the keys that control a program, and what could not be checked
+ */
+export const mapProgram = async (programMapInput: ProgramMapInput, options?: Parameters<typeof customFetch>[1]): Promise<ProgramMap> => {
+
+  return customFetch<ProgramMap>(getMapProgramUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(programMapInput)
+  }
+);}
+
+
+
+
+
+export const getMapProgramMutationKey = () => ['mapProgram'] as const;
+
+export const getMapProgramMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mapProgram>>, TError,MapProgramMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mapProgram>>, TError,MapProgramMutationVariables, TContext> => {
+
+const mutationKey = getMapProgramMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mapProgram>>, MapProgramMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  mapProgram(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MapProgramMutationResult = NonNullable<Awaited<ReturnType<typeof mapProgram>>>
+    export type MapProgramMutationBody = BodyType<ProgramMapInput>
+    export type MapProgramMutationError = ErrorType<void>
+    export type MapProgramMutationVariables = {data: BodyType<ProgramMapInput>}
+
+    /** @summary List the keys that control a program, and what could not be checked */
+export const useMapProgram = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mapProgram>>, TError,MapProgramMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mapProgram>>,
+        TError,
+        MapProgramMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMapProgramMutationOptions(options), queryClient);
     }
 
 export const getScanWalletUrl = () => {

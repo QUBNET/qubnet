@@ -787,6 +787,71 @@ export interface Bn254Report {
   results: Bn254ReportResultsItem[];
 }
 
+export interface ProgramMapInput {
+  network: SolanaNetwork;
+  rpcUrl?: string;
+  programId: string;
+}
+
+export type ProgramMapKeyRolesItemMatch = typeof ProgramMapKeyRolesItemMatch[keyof typeof ProgramMapKeyRolesItemMatch];
+
+
+export const ProgramMapKeyRolesItemMatch = {
+  on_chain: 'on_chain',
+  name_match: 'name_match',
+  idl_declared: 'idl_declared',
+} as const;
+
+export type ProgramMapKeyRolesItem = {
+  role: string;
+  /** @nullable */
+  source: string | null;
+  match: ProgramMapKeyRolesItemMatch;
+};
+
+export type ProgramMapKeyMultisigMembersItem = {
+  address: string;
+  onCurve: boolean;
+};
+
+/**
+ * @nullable
+ */
+export type ProgramMapKeyMultisig = {
+  address: string;
+  threshold: number;
+  members: ProgramMapKeyMultisigMembersItem[];
+} | null;
+
+export interface ProgramMapKey {
+  address: string;
+  onCurve: boolean;
+  roles: ProgramMapKeyRolesItem[];
+  /** @nullable */
+  multisig: ProgramMapKeyMultisig;
+}
+
+export type ProgramMapIdlSource = typeof ProgramMapIdlSource[keyof typeof ProgramMapIdlSource];
+
+
+export const ProgramMapIdlSource = {
+  anchor: 'anchor',
+  'program-metadata': 'program-metadata',
+  none: 'none',
+} as const;
+
+export interface ProgramMap {
+  programId: string;
+  network: string;
+  observedAt: string;
+  upgradeable: boolean;
+  idlSource: ProgramMapIdlSource;
+  /** @nullable */
+  idlName: string | null;
+  keys: ProgramMapKey[];
+  notChecked: string[];
+}
+
 export type ControlledAccountsStakeItem = {
   address: string;
   lamports: number;

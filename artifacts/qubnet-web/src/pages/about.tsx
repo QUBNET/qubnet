@@ -30,7 +30,7 @@ export default function About() {
       <Panel kicker="01" title="What it is">
         <div className="space-y-2">
           <p>Qubnet is the migration checklist for Solana teams: a read-only tool that shows which keys, authorities and multisigs still depend on Ed25519. Paste a public address or connect a wallet. Scans never ask for a signature.</p>
-          <p>It checks wallet keys, programs and upgrade authorities, holdings, stake and durable-nonce authorities, transactions and Squads v4 multisigs. It can look for BN254 system calls in the programs a wallet uses. It can also watch for changes to upgrade, multisig and token authorities. It also has an experimental ML-DSA-44 identity studio.</p>
+          <p>It checks wallet keys, programs and upgrade authorities, holdings, stake and durable-nonce authorities, transactions and Squads v4 multisigs. It can look for BN254 system calls in the programs a wallet uses, and map the keys that control a program ID. It can also watch for changes to upgrade, multisig and token authorities. It also has an experimental ML-DSA-44 identity studio.</p>
           <p>Designed by Samuele Piccinelli, a quantum computing researcher.</p>
           <p>Contact: <a className="text-primary underline" href="mailto:Samuele.Piccinelli@ibm.com">Samuele.Piccinelli@ibm.com</a></p>
           <p className="flex flex-wrap gap-4">

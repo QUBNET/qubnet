@@ -212,6 +212,43 @@ export const CheckBn254Response = zod.object({
 
 
 /**
+ * @summary List the keys that control a program, and what could not be checked
+ */
+export const MapProgramBody = zod.object({
+  "network": zod.enum(['mainnet-beta', 'devnet', 'testnet', 'custom']),
+  "rpcUrl": zod.string().optional(),
+  "programId": zod.string()
+})
+
+export const MapProgramResponse = zod.object({
+  "programId": zod.string(),
+  "network": zod.string(),
+  "observedAt": zod.string(),
+  "upgradeable": zod.boolean(),
+  "idlSource": zod.enum(['anchor', 'program-metadata', 'none']),
+  "idlName": zod.string().nullable(),
+  "keys": zod.array(zod.object({
+  "address": zod.string(),
+  "onCurve": zod.boolean(),
+  "roles": zod.array(zod.object({
+  "role": zod.string(),
+  "source": zod.string().nullable(),
+  "match": zod.enum(['on_chain', 'name_match', 'idl_declared'])
+})),
+  "multisig": zod.object({
+  "address": zod.string(),
+  "threshold": zod.int(),
+  "members": zod.array(zod.object({
+  "address": zod.string(),
+  "onCurve": zod.boolean()
+}))
+}).nullable()
+})),
+  "notChecked": zod.array(zod.string())
+})
+
+
+/**
  * Scans a public Solana address via RPC without signing or submitting transactions, analyzing holdings, transaction history, CPI programs, security gaps, and PQC conformance.
  * @summary Run a read-only Solana wallet and connected-program security scan
  */

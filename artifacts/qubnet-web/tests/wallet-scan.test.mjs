@@ -22,6 +22,7 @@ import Observatory from "../src/pages/observatory";
 import { readPublicKey, readStandardKey } from "../src/lib/wallet";
 import { mergeScan } from "../src/lib/merge-scan";
 import { scanWalletLive } from "../../api-server/src/lib/solana-scanner";
+import { decodeFields, fixedSigners } from "../../api-server/src/lib/program-map";
 import { findBn254Syscalls } from "../../api-server/src/lib/bn254";
 import { readMainnetObservatory } from "../../api-server/src/lib/mainnet-observatory";
 import { GetMainnetObservatoryResponse } from "@workspace/api-zod";
@@ -786,4 +787,15 @@ test("BN254 syscalls are found by symbol and by SBPF v3 hash", () => {
   v3[64] = 0x85;
   v3.writeUInt32LE(0xae0c318b, 68); // murmur3("sol_alt_bn128_group_op")
   assert.deepEqual(findBn254Syscalls(v3), ["sol_alt_bn128_group_op"]);
+});
+
+test("program map decodes IDL layouts and reports what it could not read", () => {
+  const idl = { types: [{ name: "Cfg", type: { kind: "struct", fields: [{ name: "admin", type: "pubkey" }] } }] };
+  const data = Buffer.concat([Buffer.from([1, 0, 0, 0]), Buffer.from("x"), Buffer.from([1]), Buffer.from(decodeBase58(address))]);
+  const fields = [{ name: "label", type: "string" }, { name: "config", type: { option: { defined: { name: "Cfg" } } } }];
+  assert.deepEqual(decodeFields(idl, fields, data, 0), { hits: [{ path: "config.admin", address }], complete: true });
+  const cut = decodeFields(idl, fields, data.subarray(0, 20), 0);
+  assert.deepEqual(cut, { hits: [], complete: false });
+  const signers = fixedSigners({ instructions: [{ name: "drain", accounts: [{ accounts: [{ address, signer: true }] }, { address: id(4) }] }] });
+  assert.deepEqual([...signers], [[address, ["drain"]]]);
 });

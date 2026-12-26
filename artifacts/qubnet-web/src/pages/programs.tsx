@@ -1,5 +1,6 @@
 import { VaultLink } from "@/components/squads";
 import { Bn254Panel } from "@/components/bn254";
+import { ProgramMapPanel } from "@/components/program-map";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Boxes, Lock, Unlock, HelpCircle, Search, RefreshCw, ShieldCheck } from "lucide-react";
@@ -149,6 +150,8 @@ export default function Programs() {
           Inspect live on-chain BPF Upgradeable Loader mutability, upgrade authority Ed25519 exposure, and PQC risk for any Solana program or connected wallet CPI surface.
         </p>
       </div>
+
+      <ProgramMapPanel />
 
       {/* Custom Program Address Checker Form */}
       <Panel

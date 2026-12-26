@@ -125,6 +125,24 @@ paths:
               schema: { $ref: '#/components/schemas/Bn254Report' }
         '400': { description: Invalid request }
         '502': { description: RPC unavailable }
+  /scan/program-map:
+    post:
+      operationId: mapProgram
+      tags: [scan]
+      summary: List the keys that control a program, and what could not be checked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProgramMapInput' }
+      responses:
+        '200':
+          description: Program authority map
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgramMap' }
+        '400': { description: Invalid request }
+        '502': { description: RPC unavailable }
   /scan/wallet:
     post:
       operationId: scanWallet
@@ -1408,6 +1426,58 @@ components:
               syscalls: { type: array, items: { type: string } }
             required: [programId, status, syscalls]
       required: [results]
+    ProgramMapInput:
+      type: object
+      properties:
+        network: { $ref: '#/components/schemas/SolanaNetwork' }
+        rpcUrl: { type: string }
+        programId: { type: string }
+      required: [network, programId]
+    ProgramMapKey:
+      type: object
+      properties:
+        address: { type: string }
+        onCurve: { type: boolean }
+        roles:
+          type: array
+          items:
+            type: object
+            properties:
+              role: { type: string }
+              source: { type: [string, "null"] }
+              match: { type: string, enum: [on_chain, name_match, idl_declared] }
+            required: [role, source, match]
+        multisig:
+          type: [object, "null"]
+          properties:
+            address: { type: string }
+            threshold: { type: integer }
+            members:
+              type: array
+              items:
+                type: object
+                properties:
+                  address: { type: string }
+                  onCurve: { type: boolean }
+                required: [address, onCurve]
+          required: [address, threshold, members]
+      required: [address, onCurve, roles, multisig]
+    ProgramMap:
+      type: object
+      properties:
+        programId: { type: string }
+        network: { type: string }
+        observedAt: { type: string }
+        upgradeable: { type: boolean }
+        idlSource: { type: string, enum: [anchor, program-metadata, none] }
+        idlName: { type: [string, "null"] }
+        keys:
+          type: array
+          items: { $ref: '#/components/schemas/ProgramMapKey' }
+        notChecked:
+          type: array
+          items: { type: string }
+      required: [programId, network, observedAt, upgradeable, idlSource, idlName, keys, notChecked]
     ControlledAccounts:
       type: object
       properties:

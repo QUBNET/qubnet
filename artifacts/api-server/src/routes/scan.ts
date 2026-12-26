@@ -6,6 +6,7 @@ import {
   ScanWalletBody, ReadSquadsBody, ReadSquadsResponse,
   ReadAuthoritiesBody, ReadAuthoritiesResponse,
   CheckBn254Body, CheckBn254Response,
+  MapProgramBody, MapProgramResponse,
 } from "@workspace/api-zod";
 import { buildPqcAssessment } from "../lib/pqc";
 import {
@@ -16,6 +17,7 @@ import {
 } from "../lib/solana-scanner";
 import { readAuthorities } from "../lib/authorities";
 import { checkBn254 } from "../lib/bn254";
+import { mapProgram } from "../lib/program-map";
 
 const router: IRouter = Router();
 
@@ -38,6 +40,17 @@ router.post('/scan/bn254', async (req,res)=>{
     const message=err instanceof Error ? err.message : '';
     if(/Invalid|required|not permitted|must use/.test(message)) res.status(400).json({error:message});
     else res.status(502).json({error:'Unable to read programs from RPC.'});
+  }
+});
+
+router.post('/scan/program-map', async (req,res)=>{
+  const parsed=MapProgramBody.safeParse(req.body);
+  if(!parsed.success){res.status(400).json({error:'Provide a program ID and a network.'});return;}
+  try {res.json(MapProgramResponse.parse(await mapProgram(parsed.data)));}
+  catch(err){
+    const message=err instanceof Error ? err.message : '';
+    if(/Invalid|required|not permitted|must use/.test(message)) res.status(400).json({error:message});
+    else res.status(502).json({error:'Unable to map this program from RPC.'});
   }
 });
 
