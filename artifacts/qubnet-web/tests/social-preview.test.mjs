@@ -22,10 +22,10 @@ test("share metadata has real Qubnet copy and absolute social image URLs", () =>
   assert.equal(metaContent("twitter:description"), description);
   assert.match(metaContent("og:title"), /Solana Ed25519 Migration Checklist/);
   assert.equal(metaContent("twitter:title"), metaContent("og:title"));
-  assert.equal(metaContent("og:url"), "https://qubnetzip.replit.app/");
+  assert.equal(metaContent("og:url"), "https://qubnet.dev/");
   assert.equal(
     metaContent("og:image"),
-    "https://qubnetzip.replit.app/og.png",
+    "https://qubnet.dev/og.png?v=2",
   );
   assert.equal(metaContent("twitter:image"), metaContent("og:image"));
   assert.equal(metaContent("og:image:width"), "1200");
